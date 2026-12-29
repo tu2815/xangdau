@@ -1,0 +1,2961 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quản Lý & Đối Soát Nhiên Liệu Khu Bay Nội Bài</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    body { font-family: "Inter", "Segoe UI", Arial, sans-serif; background-color: #f1f5f9; color: #0f172a; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .tab-active { border-bottom: 3px solid #0284c7; color: #0369a1; font-weight: 700; background-color: #f0f9ff; }
+    .table-wrap { max-height: 68vh; overflow: auto; }
+    thead th { position: sticky; top: 0; z-index: 10; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+  </script>
+
+  <!-- HEADER -->
+  <header class="bg-slate-900 text-white shadow-md">
+    <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="text-xs uppercase tracking-wider text-sky-300 font-semibold">
+          Cảng Hàng Không Quốc Tế Nội Bài • Trung Tâm Khai Thác Khu Bay
+        </div>
+        <h1 class="text-lg md:text-xl font-bold tracking-tight">
+          HỆ THỐNG QUẢN LÝ, ĐỐI SOÁT & BÁO CÁO NHIÊN LIỆU
+        </h1>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="text-xs text-slate-300">Kỳ báo cáo:</label>
+        <input id="reportPeriod" type="text" value="Tháng 11 năm 2026"
+          class="bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white w-44 focus:outline-none focus:border-sky-400" />
+        <button type="button" onclick="resetDefaultData()"
+          class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white transition">
+          <i class="fa-solid fa-rotate-left mr-1"></i> Khôi phục gốc
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- BỘ LỌC THÁNG & KPI -->
+  <section class="max-w-[1600px] w-full mx-auto px-4 pt-4 space-y-3">
+    <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-xs flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs font-bold text-slate-700">
+          <i class="fa-solid fa-calendar-days text-sky-600 mr-1"></i> Lọc theo tháng:
+        </span>
+        <select id="globalMonthSelect" onchange="onGlobalMonthChange(this.value)"
+          class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-sky-500">
+        </select>
+        <div id="monthPillBar" class="flex flex-wrap items-center gap-1.5"></div>
+      </div>
+      <div id="kpiMonthTag" class="text-xs font-bold text-emerald-700"></div>
+    </div>
+
+    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-xs">
+        <div class="text-[11px] font-semibold text-slate-500 uppercase">Tổng số phiếu</div>
+        <div id="kpiCount" class="text-xl font-extrabold text-slate-800 mt-1">0</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-xs">
+        <div class="text-[11px] font-semibold text-slate-500 uppercase">Đã xác nhận</div>
+        <div id="kpiVerified" class="text-xl font-extrabold text-emerald-700 mt-1">0</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-xs">
+        <div class="text-[11px] font-semibold text-slate-500 uppercase">Tổng nhiên liệu (Lít)</div>
+        <div id="kpiLiters" class="text-xl font-extrabold text-sky-700 mt-1">0</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-xs">
+        <div class="text-[11px] font-semibold text-slate-500 uppercase">Tổng thành tiền</div>
+        <div id="kpiAmount" class="text-xl font-extrabold text-emerald-700 mt-1">0 ₫</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-xs">
+        <div class="text-[11px] font-semibold text-slate-500 uppercase">Phương tiện phát sinh</div>
+        <div id="kpiVehicles" class="text-xl font-extrabold text-slate-800 mt-1">0</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-xs">
+        <div class="text-[11px] font-semibold text-slate-500 uppercase">Đơn giá bình quân</div>
+        <div id="kpiAvgPrice" class="text-xl font-extrabold text-amber-700 mt-1">0</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- THANH TAB -->
+  <nav class="max-w-[1600px] w-full mx-auto px-4 mt-4">
+    <div class="bg-white rounded-t-xl border border-b-0 border-slate-200 flex flex-wrap overflow-x-auto">
+      <button id="tab-log" type="button" onclick="switchTab('log')"
+        class="tab-active px-4 py-3 text-xs md:text-sm flex items-center gap-2 transition">
+        <i class="fa-solid fa-receipt"></i> Nhật ký hóa đơn
+      </button>
+      <button id="tab-vehicle" type="button" onclick="switchTab('vehicle')"
+        class="px-4 py-3 text-xs md:text-sm font-medium text-slate-600 hover:text-sky-700 flex items-center gap-2 transition">
+        <i class="fa-solid fa-car-side"></i> Chi tiết từng xe
+      </button>
+      <button id="tab-monthly" type="button" onclick="switchTab('monthly')"
+        class="px-4 py-3 text-xs md:text-sm font-medium text-slate-600 hover:text-sky-700 flex items-center gap-2 transition">
+        <i class="fa-solid fa-table-list"></i> Báo cáo tổng hợp tháng
+      </button>
+      <button id="tab-master" type="button" onclick="switchTab('master')"
+        class="px-4 py-3 text-xs md:text-sm font-medium text-slate-600 hover:text-sky-700 flex items-center gap-2 transition">
+        <i class="fa-solid fa-sliders"></i> Danh mục & Định mức (31 xe)
+      </button>
+      <button id="tab-dossier" type="button" onclick="switchTab('dossier')"
+        class="px-4 py-3 text-xs md:text-sm font-medium text-slate-600 hover:text-sky-700 flex items-center gap-2 transition">
+        <i class="fa-solid fa-folder-check"></i> Check hồ sơ thanh toán
+        <span id="dossierTabBadge" class="ml-1 px-2 py-0.5 text-[11px] rounded-full bg-sky-100 text-sky-800 font-bold">0%</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- NỘI DUNG CHÍNH -->
+  <main class="max-w-[1600px] w-full mx-auto px-4 pb-10 flex-1">
+    <!-- TAB 1: NHẬT KÝ -->
+    <section id="view-log" class="bg-white rounded-b-xl rounded-tr-xl border border-slate-200 p-4 shadow-xs space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="filterMonthLog" onchange="onGlobalMonthChange(this.value)"
+            class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold bg-white"></select>
+          <select id="filterVehicleLog" onchange="renderLogTable()"
+            class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-medium bg-white max-w-xs"></select>
+          <select id="filterVerifiedLog" onchange="renderLogTable()"
+            class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-medium bg-white">
+            <option value="">Tất cả trạng thái</option>
+            <option value="verified">Đã xác nhận</option>
+            <option value="unverified">Chưa xác nhận</option>
+          </select>
+          <input id="searchLog" type="text" oninput="renderLogTable()" placeholder="Tìm số HĐ, ngày, BKS..."
+            class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-52 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="openOcrModal(null, true)"
+            class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white transition">
+            <i class="fa-solid fa-file-invoice mr-1"></i> OCR / Đối soát hóa đơn
+          </button>
+          <label class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer transition">
+            <i class="fa-solid fa-file-excel mr-1"></i> Import Excel
+            <input id="excelFileInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <div class="table-wrap border border-slate-200 rounded-lg">
+        <table class="w-full text-xs text-left border-collapse">
+          <thead class="bg-slate-100 text-slate-700 font-bold">
+            <tr>
+              <th class="px-3 py-2.5 text-center w-12">STT</th>
+              <th class="px-3 py-2.5">Số hóa đơn</th>
+              <th class="px-3 py-2.5">Ngày</th>
+              <th class="px-3 py-2.5">Phương tiện / BKS</th>
+              <th class="px-3 py-2.5">Đối soát 31 xe</th>
+              <th class="px-3 py-2.5 num">Số lượng (Lít)</th>
+              <th class="px-3 py-2.5 num">Đơn giá</th>
+              <th class="px-3 py-2.5 num">Thành tiền</th>
+              <th class="px-3 py-2.5 text-center">Xác nhận</th>
+              <th class="px-3 py-2.5 text-center">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="logTableBody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 2: CHI TIẾT TỪNG XE -->
+    <section id="view-vehicle" class="hidden bg-white rounded-b-xl rounded-xl border border-slate-200 p-4 shadow-xs space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200">
+        <div class="flex flex-wrap items-center gap-3">
+          <label class="text-xs font-bold text-slate-700">Chọn phương tiện:</label>
+          <select id="selectVehicleDetail" onchange="renderVehicleDetail()"
+            class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-semibold bg-white min-w-[280px]"></select>
+          <span id="vehDetailMonthBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-sky-100 text-sky-800"></span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="exportSingleVehicleExcel()"
+            class="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-700 hover:bg-sky-800 text-white transition">
+            <i class="fa-solid fa-file-export mr-1"></i> Xuất Excel xe này
+          </button>
+          <button type="button" onclick="exportAllVehiclesWorkbook()"
+            class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white transition">
+            <i class="fa-solid fa-layer-group mr-1"></i> Xuất tất cả xe (Workbook)
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div class="p-3 rounded-lg border border-slate-200 bg-slate-50/70">
+          <div class="text-[11px] text-slate-500 font-semibold">Phương tiện đang chọn</div>
+          <div id="vehDetailName" class="text-sm font-bold text-slate-800 mt-0.5">-</div>
+        </div>
+        <div class="p-3 rounded-lg border border-slate-200 bg-slate-50/70">
+          <div class="text-[11px] text-slate-500 font-semibold">Định mức chuẩn</div>
+          <div id="vehDetailNorm" class="text-sm font-bold text-sky-700 mt-0.5">-</div>
+        </div>
+        <div class="p-3 rounded-lg border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
+          <label for="vehDetailStartOdo" class="text-xs font-bold text-slate-700">Km / Giờ đầu kỳ:</label>
+          <input id="vehDetailStartOdo" type="number" onchange="updateVehicleStartOdo()"
+            class="w-32 text-right border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold bg-white" />
+        </div>
+      </div>
+
+      <div class="table-wrap border border-slate-200 rounded-lg">
+        <table class="w-full text-xs text-left border-collapse">
+          <thead class="bg-slate-100 text-slate-700 font-bold">
+            <tr>
+              <th class="px-3 py-2 text-center w-12">STT</th>
+              <th class="px-3 py-2">Số phiếu</th>
+              <th class="px-3 py-2">Ngày tháng</th>
+              <th class="px-3 py-2 num">Km/Giờ đầu</th>
+              <th class="px-3 py-2 num">Km/Giờ cuối</th>
+              <th class="px-3 py-2 num">Hoạt động trong kỳ</th>
+              <th class="px-3 py-2 num">Số lượng (Lít)</th>
+              <th class="px-3 py-2 num">Đơn giá</th>
+              <th class="px-3 py-2 num">Thành tiền</th>
+            </tr>
+          </thead>
+          <tbody id="vehDetailBody" class="divide-y divide-slate-200"></tbody>
+          <tfoot id="vehDetailFoot" class="bg-slate-100 font-bold"></tfoot>
+        </table>
+      </div>
+
+      <div>
+        <h3 class="text-xs font-bold uppercase text-slate-700 mb-2">Tổng hợp theo đơn giá của phương tiện</h3>
+        <div class="border border-slate-200 rounded-lg overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead class="bg-slate-100 text-slate-700 font-bold">
+              <tr>
+                <th class="px-3 py-2 text-center w-12">TT</th>
+                <th class="px-3 py-2">Nhiên liệu</th>
+                <th class="px-3 py-2 text-center">ĐVT</th>
+                <th class="px-3 py-2 num">Số lượng</th>
+                <th class="px-3 py-2 num">Đơn giá</th>
+                <th class="px-3 py-2 num">Thành tiền</th>
+              </tr>
+            </thead>
+            <tbody id="vehPriceGroupBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: BÁO CÁO TỔNG HỢP THÁNG -->
+    <section id="view-monthly" class="hidden bg-white rounded-b-xl rounded-xl border border-slate-200 p-4 shadow-xs space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-sm font-bold text-slate-800">
+          BẢNG TỔNG HỢP NHẬP - XUẤT - TỒN & ĐỊNH MỨC <span id="monthlyTitleScope" class="text-sky-700"></span>
+        </h2>
+        <button type="button" onclick="exportMonthlyReportExcel()"
+          class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white transition">
+          <i class="fa-solid fa-file-excel mr-1"></i> Xuất báo cáo tháng (.xlsx)
+        </button>
+      </div>
+
+      <div class="table-wrap border border-slate-200 rounded-lg">
+        <table class="w-full text-xs text-left border-collapse">
+          <thead class="bg-slate-100 text-slate-700 font-bold">
+            <tr>
+              <th class="px-2 py-2 text-center">TT</th>
+              <th class="px-2 py-2">Tên thiết bị / BKS</th>
+              <th class="px-2 py-2">Định mức</th>
+              <th class="px-2 py-2 num">Tồn đầu</th>
+              <th class="px-2 py-2 text-center">Loại</th>
+              <th class="px-2 py-2 num">Nhập (Lít)</th>
+              <th class="px-2 py-2 num">Đơn giá</th>
+              <th class="px-2 py-2 num">Thành tiền</th>
+              <th class="px-2 py-2 num">Đầu kỳ</th>
+              <th class="px-2 py-2 num">Cuối kỳ</th>
+              <th class="px-2 py-2 num">Hoạt động</th>
+              <th class="px-2 py-2 num">Không tải</th>
+              <th class="px-2 py-2 num">Tồn cuối</th>
+              <th class="px-2 py-2 num">Thực tế</th>
+              <th class="px-2 py-2 num">Định mức</th>
+              <th class="px-2 py-2 num">Chênh lệch</th>
+            </tr>
+          </thead>
+          <tbody id="monthlyReportBody" class="divide-y divide-slate-200"></tbody>
+          <tfoot id="monthlyReportFoot" class="bg-slate-100 font-bold"></tfoot>
+        </table>
+      </div>
+
+      <div>
+        <h3 class="text-xs font-bold uppercase text-slate-700 mb-2">Bảng tổng hợp sản lượng theo đơn giá</h3>
+        <div class="border border-slate-200 rounded-lg overflow-x-auto max-w-2xl">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead class="bg-slate-100 text-slate-700 font-bold">
+              <tr>
+                <th class="px-3 py-2 text-center w-12">TT</th>
+                <th class="px-3 py-2">Nhiên liệu</th>
+                <th class="px-3 py-2 num">Số lượng (Lít)</th>
+                <th class="px-3 py-2 num">Đơn giá</th>
+                <th class="px-3 py-2 num">Thành tiền</th>
+              </tr>
+            </thead>
+            <tbody id="monthlyPriceSummaryBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: DANH MỤC & ĐỊNH MỨC (31 XE) -->
+    <section id="view-master" class="hidden bg-white rounded-b-xl rounded-xl border border-slate-200 p-4 shadow-xs space-y-3">
+      <div class="text-xs text-slate-600">
+        Chỉnh sửa định mức và tồn đầu kỳ chuẩn cho danh mục phương tiện. Thay đổi tự động lưu vào trình duyệt.
+      </div>
+      <div class="table-wrap border border-slate-200 rounded-lg">
+        <table class="w-full text-xs text-left border-collapse">
+          <thead class="bg-slate-100 text-slate-700 font-bold">
+            <tr>
+              <th class="px-3 py-2 text-center w-12">STT</th>
+              <th class="px-3 py-2">Tên phương tiện / BKS</th>
+              <th class="px-3 py-2">Nhãn định mức</th>
+              <th class="px-3 py-2">Chế độ tính</th>
+              <th class="px-3 py-2 num">Định mức chính</th>
+              <th class="px-3 py-2 num">ĐM không tải</th>
+              <th class="px-3 py-2 num">Tồn đầu (Lít)</th>
+            </tr>
+          </thead>
+          <tbody id="masterBody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 5: CHECK HỒ SƠ THANH TOÁN -->
+    <section id="view-dossier" class="hidden bg-white rounded-b-xl rounded-xl border border-slate-200 p-4 shadow-xs space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold text-slate-800">
+            CHECK HỒ SƠ THANH TOÁN NHIÊN LIỆU <span id="dossierMonthScope" class="text-sky-700"></span>
+          </h2>
+          <p id="dossierProgressText" class="text-xs text-slate-500 mt-0.5">0 / 0 mục (0%)</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="toggleAllInvoicesGlobal()"
+            class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-50 border border-sky-200 text-sky-700 hover:bg-sky-100">
+            Tick/Bỏ toàn bộ HĐ
+          </button>
+          <button type="button" onclick="setAllDossierChecks(true)"
+            class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700">
+            Tick đủ tất cả
+          </button>
+          <button type="button" onclick="setAllDossierChecks(false)"
+            class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-200 text-slate-700 hover:bg-slate-300">
+            Bỏ tick tất cả
+          </button>
+          <button type="button" onclick="exportDossierChecklistExcel()"
+            class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-700 text-white hover:bg-emerald-800">
+            <i class="fa-solid fa-file-excel mr-1"></i> Xuất Excel Check hồ sơ
+          </button>
+        </div>
+      </div>
+
+      <div class="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+        <div id="dossierProgressBar" class="bg-emerald-600 h-2.5 transition-all duration-300" style="width:0%"></div>
+      </div>
+
+      <div class="grid grid-cols-2 md:grid-cols-6 gap-2.5 text-xs">
+        <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50">
+          <div class="text-slate-500 font-semibold">Xe đủ hồ sơ</div>
+          <div id="dossierCompleteVehicles" class="text-base font-extrabold text-emerald-700 mt-0.5">0/0</div>
+        </div>
+        <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50">
+          <div class="text-slate-500 font-semibold">Xe còn thiếu</div>
+          <div id="dossierIncompleteVehicles" class="text-base font-extrabold text-rose-700 mt-0.5">0/0</div>
+        </div>
+        <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50">
+          <div class="text-slate-500 font-semibold">Báo cáo TT NL</div>
+          <div id="statDossierReport" class="text-base font-extrabold text-slate-800 mt-0.5">0/0</div>
+        </div>
+        <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50">
+          <div class="text-slate-500 font-semibold">Hóa đơn đã tick</div>
+          <div id="statDossierInvoice" class="text-base font-extrabold text-sky-700 mt-0.5">0/0 HĐ</div>
+        </div>
+        <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50">
+          <div class="text-slate-500 font-semibold">Tổng hợp TT</div>
+          <div id="statDossierSummary" class="text-base font-extrabold text-slate-800 mt-0.5">0/0</div>
+        </div>
+        <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50">
+          <div class="text-slate-500 font-semibold">Nhật trình xe</div>
+          <div id="statDossierLogbook" class="text-base font-extrabold text-slate-800 mt-0.5">0/0</div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <input id="searchDossier" type="text" oninput="renderDossierChecklist()" placeholder="Tìm xe, số HĐ, ghi chú..."
+          class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-60" />
+        <select id="filterDossierStatus" onchange="renderDossierChecklist()"
+          class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold bg-white">
+          <option value="all">Tất cả phương tiện</option>
+          <option value="active_only">Chỉ xe có HĐ trong kỳ</option>
+          <option value="complete">Đã đủ hồ sơ</option>
+          <option value="incomplete">Chưa đủ hồ sơ</option>
+        </select>
+      </div>
+
+      <div class="table-wrap border border-slate-200 rounded-lg">
+        <table class="w-full text-xs text-left border-collapse">
+          <thead class="bg-slate-100 text-slate-700 font-bold">
+            <tr>
+              <th class="px-3 py-2.5 text-center w-12">STT</th>
+              <th class="px-3 py-2.5">Phương tiện / BKS</th>
+              <th class="px-3 py-2.5 text-center">
+                <button type="button" onclick="toggleColumnDossier('report')" class="hover:text-sky-700 underline">Báo cáo TT NL</button>
+              </th>
+              <th class="px-3 py-2.5">Hóa đơn chi tiết (tick từng HĐ)</th>
+              <th class="px-3 py-2.5 text-center">
+                <button type="button" onclick="toggleColumnDossier('summary')" class="hover:text-sky-700 underline">Tổng hợp TT</button>
+              </th>
+              <th class="px-3 py-2.5 text-center">
+                <button type="button" onclick="toggleColumnDossier('logbook')" class="hover:text-sky-700 underline">Nhật trình xe</button>
+              </th>
+              <th class="px-3 py-2.5 text-center">Tiến độ</th>
+              <th class="px-3 py-2.5">Ghi chú</th>
+              <th class="px-3 py-2.5 text-center">Nhanh</th>
+            </tr>
+          </thead>
+          <tbody id="dossierTableBody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL OCR & ĐỐI SOÁT HÓA ĐƠN -->
+  <div id="ocrModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-5xl max-h-[92vh] overflow-y-auto p-5 space-y-4">
+      <div class="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
+        <div>
+          <h2 id="ocrModalTitle" class="text-base font-bold text-slate-800 flex items-center gap-2"></h2>
+          <p id="ocrModalSubtitle" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <button type="button" onclick="closeOcrModal()" class="text-slate-400 hover:text-slate-700 text-lg px-2">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div id="ocrUploadSection" class="space-y-2">
+        <label class="flex flex-col items-center justify-center border-2 border-dashed border-sky-300 rounded-xl p-4 bg-sky-50/50 hover:bg-sky-50 cursor-pointer transition">
+          <i class="fa-solid fa-cloud-arrow-up text-2xl text-sky-600 mb-1"></i>
+          <span id="ocrDropLabel" class="text-xs font-bold text-sky-800">Chọn file PDF hóa đơn hoặc ảnh scan (hỗ trợ nhiều file)</span>
+          <span class="text-[11px] text-slate-500 mt-0.5">PDF, PNG, JPG, JPEG</span>
+          <input id="ocrFileInput" type="file" accept=".pdf,image/*" multiple class="hidden" />
+        </label>
+        <div class="flex items-center justify-between text-xs text-slate-600">
+          <span id="ocrStatusText">Sẵn sàng nhận file hóa đơn.</span>
+        </div>
+        <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+          <div id="ocrProgressBar" class="bg-sky-600 h-2 transition-all duration-200" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- HÀNG ĐỢI HÓA ĐƠN -->
+      <div class="space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs font-bold text-slate-700">
+            Danh sách hóa đơn OCR (<span id="batchCountLabel">0</span>)
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <button type="button" onclick="selectAllBatch(true)" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 font-semibold">Chọn hết</button>
+            <button type="button" onclick="selectAllBatch(false)" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 font-semibold">Bỏ chọn</button>
+            <button type="button" onclick="clearBatchQueue()" class="px-2 py-1 rounded bg-rose-50 text-rose-700 hover:bg-rose-100 font-semibold">Xóa hàng đợi</button>
+            <button type="button" onclick="applyBatchInvoices(false)" class="px-2.5 py-1 rounded bg-sky-600 text-white hover:bg-sky-700 font-bold">Nạp mục đã chọn</button>
+            <button type="button" onclick="applyBatchInvoices(true)" class="px-2.5 py-1 rounded bg-emerald-600 text-white hover:bg-emerald-700 font-bold">Nạp tất cả</button>
+          </div>
+        </div>
+        <div class="border border-slate-200 rounded-lg max-h-40 overflow-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead class="bg-slate-100 text-slate-700 font-bold">
+              <tr>
+                <th class="px-2 py-1.5 text-center w-8">Chọn</th>
+                <th class="px-2 py-1.5">File</th>
+                <th class="px-2 py-1.5">Số HĐ</th>
+                <th class="px-2 py-1.5">Ngày</th>
+                <th class="px-2 py-1.5">Phương tiện</th>
+                <th class="px-2 py-1.5 num">Lít</th>
+                <th class="px-2 py-1.5 num">Đơn giá</th>
+                <th class="px-2 py-1.5 num">Thành tiền</th>
+                <th class="px-2 py-1.5 text-center">Trạng thái</th>
+                <th class="px-2 py-1.5 text-center">Xem/Xóa</th>
+              </tr>
+            </thead>
+            <tbody id="batchQueueBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- FORM CHI TIẾT & ĐỐI SOÁT -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-5 space-y-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="font-semibold text-slate-600">Ký hiệu</label>
+              <input id="ocrSerial" type="text" oninput="syncActiveBatchFromForm()" class="w-full border border-slate-300 rounded px-2 py-1 bg-white mt-0.5" />
+            </div>
+            <div>
+              <label class="font-semibold text-slate-600">Số hóa đơn</label>
+              <input id="ocrInvNo" type="text" oninput="syncActiveBatchFromForm()" class="w-full border border-slate-300 rounded px-2 py-1 bg-white mt-0.5 font-mono" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="font-semibold text-slate-600">Ngày hóa đơn</label>
+              <input id="ocrDate" type="text" oninput="syncActiveBatchFromForm()" placeholder="dd/mm/yyyy" class="w-full border border-slate-300 rounded px-2 py-1 bg-white mt-0.5" />
+            </div>
+            <div>
+              <label class="font-semibold text-slate-600">Mã / BKS nhận diện</label>
+              <input id="ocrDetectedCode" type="text" readonly class="w-full border border-slate-200 rounded px-2 py-1 bg-slate-100 mt-0.5 font-semibold" />
+            </div>
+          </div>
+          <div>
+            <label class="font-semibold text-slate-600">Phương tiện / BKS</label>
+            <input id="ocrVehicle" list="vehDatalist" type="text" oninput="syncActiveBatchFromForm()" class="w-full border border-slate-300 rounded px-2 py-1 bg-white mt-0.5 font-semibold" />
+            <datalist id="vehDatalist"></datalist>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="font-semibold text-slate-600">Số lượng (Lít)</label>
+              <input id="ocrQty" type="number" step="any" oninput="syncOcrAmountFromQtyPrice(); syncActiveBatchFromForm();" class="w-full border border-slate-300 rounded px-2 py-1 bg-white mt-0.5 text-right" />
+            </div>
+            <div>
+              <label class="font-semibold text-slate-600">Đơn giá</label>
+              <input id="ocrPrice" type="number" step="any" oninput="syncOcrAmountFromQtyPrice(); syncActiveBatchFromForm();" class="w-full border border-slate-300 rounded px-2 py-1 bg-white mt-0.5 text-right" />
+            </div>
+            <div>
+              <label class="font-semibold text-slate-600">Thành tiền</label>
+              <input id="ocrAmount" type="number" step="any" oninput="syncActiveBatchFromForm()" class="w-full border border-slate-300 rounded px-2 py-1 bg-white mt-0.5 text-right font-semibold" />
+            </div>
+          </div>
+          <div>
+            <label class="font-semibold text-slate-600">Văn bản OCR thô (có thể dán & phân tích lại)</label>
+            <textarea id="ocrRawText" rows="3" onchange="parseOcrTextToActive(this.value)" class="w-full border border-slate-300 rounded px-2 py-1 bg-white mt-0.5 font-mono text-[11px]"></textarea>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-700">Kết quả đối soát với nhật ký & 31 xe</span>
+            <span id="reconBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">Chưa có dữ liệu</span>
+          </div>
+          <div class="border border-slate-200 rounded-lg overflow-auto">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead class="bg-slate-100 text-slate-700 font-bold">
+                <tr>
+                  <th class="px-3 py-2">Tiêu chí</th>
+                  <th class="px-3 py-2">Hóa đơn / Form</th>
+                  <th class="px-3 py-2">Nhật ký / 31 xe</th>
+                  <th class="px-3 py-2 text-center">Đối chiếu</th>
+                </tr>
+              </thead>
+              <tbody id="reconTableBody" class="divide-y divide-slate-200">
+                <tr><td colspan="4" class="px-3 py-6 text-center text-slate-400">Chọn hoặc tải file hóa đơn để đối soát</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="flex flex-wrap justify-end gap-2 pt-1">
+            <button id="btnOverwriteRecon" type="button" onclick="applyOcrInvoice('overwrite')"
+              class="hidden px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white">
+              Ghi đè phiếu trùng
+            </button>
+            <button type="button" onclick="applyOcrInvoice('new')"
+              class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-sky-700 hover:bg-sky-800 text-white">
+              Lưu vào Nhật ký
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ============================================================================
+    // 1. DỮ LIỆU PHIẾU GỐC (CÁC DÒNG TỪ STT 103 TRONG DỮ LIỆU CUNG CẤP)
+    // ============================================================================
+    const RAW_T11_DATA = [
+      [103,"00422121","25/11/2026","Xe tẩy vệt cao su 29H-482.54",198,28140,5571720],
+      [104,"00422122","25/11/2026","Xe quét IVECO AS990 HAN1-25-9002",56,28140,1575840],
+      [105,"00422123","25/11/2026","Xe tải thùng KIA FRONTIER 29K-069.34",35,28140,984900],
+      [106,"00422124","25/11/2026","Xe bán tải FORD RANGER 29H-248.65",40,28140,1125600],
+      [107,"00422125","25/11/2026","Xe bán tải TOYOTA HILUX 29C-935.74",54,28140,1519560],
+      [108,"00423296","26/11/2026","Xe quét SCHMIDT HAN1-25-9003",65,28140,1829100],
+      [109,"00423297","26/11/2026","Xe bán tải FORD RANGER 29K-070.96",62,28140,1744680],
+      [110,"00423298","26/11/2026","Xe cắt cỏ MTZ 800 HAN1-23-9002",43,28140,1210020],
+      [111,"00423299","26/11/2026","Xe cắt cỏ MTZ 800 HAN1-23-9003",57,28140,1603980],
+      [112,"00423300","26/11/2026","Xe quét IVECO AS990 HAN1-25-9002",50,28140,1407000],
+      [113,"00424563","27/11/2026","Xe bán tải TOYOTA HILUX 29C-935.74",50,27060,1353000],
+      [114,"00424564","27/11/2026","Xe bán tải FORD RANGER 29H-573.06",70,27060,1894200],
+      [115,"00426082","28/11/2026","Xe cắt cỏ MTZ 800 HAN1-23-9002",75,27060,2029500],
+      [116,"00426084","28/11/2026","Xe bán tải TOYOTA HILUX 29C-935.74",28,27060,757680],
+      [117,"00426085","28/11/2026","Xe quét IVECO AS990 HAN1-25-9004",98,27060,2651880],
+      [118,"00426086","28/11/2026","Xe tải cẩu MITSUBISHI 29H-489.92",41,27060,1109460],
+      [119,"00427198","29/11/2026","Xe bán tải NISSAN NAVARA 29C-422.19",35,27060,947100],
+      [120,"00427199","29/11/2026","Xe tải thùng KIA FRONTIER 29K-045.61",40,27060,1082400],
+      [121,"00427200","29/11/2026","Xe cắt cỏ MTZ 800 HAN1-23-9003",80,27060,2164800],
+      [122,"00427201","29/11/2026","Xe quét IVECO AS990 HAN1-25-9004",65,27060,1758900],
+      [123,"00427202","29/11/2026","Xe quét IVECO AS990 HAN1-25-9002",60,27060,1623600],
+      [124,"00427203","29/11/2026","Xe cắt cỏ MTZ 800 HAN1-23-9002",47,27060,1271820],
+      [125,"00428388","30/11/2026","Xe bán tải FORD RANGER 29H-248.65",57,27060,1542420],
+      [126,"00428389","30/11/2026","Xe bán tải TOYOTA HILUX 29C-934.52",55,27060,1488300],
+      [127,"00428390","30/11/2026","Xe tải thùng KIA FRONTIER 29K-069.34",35,27060,947100],
+      [128,"00428391","30/11/2026","Xe quét IVECO AS990 HAN1-25-9004",55,27060,1488300],
+      [129,"00428392","30/11/2026","Xe quét SCHMIDT HAN1-25-9003",47,27060,1271820],
+      [130,"00428393","30/11/2026","Xe cắt cỏ MTZ 800 HAN1-23-9003",60,27060,1623600]
+    ];
+
+    // ============================================================================
+    // 2. DANH MỤC ĐỊNH MỨC & THIẾT BỊ CHUẨN (31 PHƯƠNG TIỆN / BKS)
+    // ============================================================================
+    const DEFAULT_MASTER = [
+      { name: "Xe cắt cỏ MTZ 800 HAN1-23-9001", normLabel: "6,5 lít/g", mode: "hour", normVal: 6.5, idleNorm: 0, openStock: 130 },
+      { name: "Xe cắt cỏ MTZ 800 HAN1-23-9002", normLabel: "6 lít/g", mode: "hour", normVal: 6.0, idleNorm: 0, openStock: 130 },
+      { name: "Xe cắt cỏ MTZ 800 HAN1-23-9003", normLabel: "6 lít/g", mode: "hour", normVal: 6.0, idleNorm: 0, openStock: 130 },
+      { name: "Xe cắt cỏ MTZ 800 HAN1-23-9004", normLabel: "6 lít/g", mode: "hour", normVal: 6.0, idleNorm: 0, openStock: 130 },
+      { name: "Xe cắt cỏ MTZ 810 HAN1-23-9005", normLabel: "6 lít/g", mode: "hour", normVal: 6.0, idleNorm: 0, openStock: 130 },
+      { name: "Xe cắt cỏ MTZ 820 HAN1-23-9006", normLabel: "4 lít/g", mode: "hour", normVal: 4.0, idleNorm: 0, openStock: 130 },
+      { name: "Xe cắt cỏ MTZ 892 HAN1-23-9008", normLabel: "6 lít/g", mode: "hour", normVal: 6.0, idleNorm: 0, openStock: 130 },
+      { name: "Xe quét HAKO CITYMASTER 600 HAN1-25-9001", normLabel: "6 lít/g", mode: "hour", normVal: 6.0, idleNorm: 0, openStock: 41 },
+      { name: "Xe quét IVECO AS990 HAN1-25-9002", normLabel: "28 lít/100km; 33 lít/g", mode: "hour", normVal: 33.0, idleNorm: 0, openStock: 180 },
+      { name: "Xe quét SCHMIDT HAN1-25-9003", normLabel: "6 lít/g", mode: "hour", normVal: 6.0, idleNorm: 0, openStock: 110 },
+      { name: "Xe quét IVECO AS990 HAN1-25-9004", normLabel: "28 lít/g", mode: "hour", normVal: 28.0, idleNorm: 0, openStock: 180 },
+      { name: "Xe tải cẩu MITSUBISHI 29H-489.92", normLabel: "15 lít/100km; 3,5 lít/g", mode: "km", normVal: 15.0, idleNorm: 3.5, openStock: 200 },
+      { name: "Xe tải cẩu HINO 29H-207.82", normLabel: "15 lít/100km; 3,5 lít/g", mode: "km", normVal: 15.0, idleNorm: 3.5, openStock: 200 },
+      { name: "Xe tẩy vệt cao su 29H-482.54", normLabel: "40 lít/g", mode: "hour", normVal: 40.0, idleNorm: 0, openStock: 400 },
+      { name: "Xe tẩy vệt cao su MAN HAN1-24-9001", normLabel: "40 lít/g", mode: "hour", normVal: 40.0, idleNorm: 0, openStock: 400 },
+      { name: "Xe xúc Doosan DX55W 29LA-3038", normLabel: "5 lít/g", mode: "hour", normVal: 5.0, idleNorm: 0, openStock: 120 },
+      { name: "Xe phun sơn Kelly Cresswell HAN126-9001", normLabel: "35 lít/100km", mode: "km", normVal: 35.0, idleNorm: 0, openStock: 80 },
+      { name: "Xe xúc Develon DX140W 37LA-0598", normLabel: "Chưa có ĐM", mode: "none", normVal: 0, idleNorm: 0, openStock: 280 },
+      { name: "Xe bán tải TOYOTA HILUX 29C-935.74", normLabel: "16 lít/100km", mode: "km", normVal: 16.0, idleNorm: 0, openStock: 80 },
+      { name: "Xe bán tải FORD RANGER 29H-248.65", normLabel: "17 lít/100km", mode: "km", normVal: 17.0, idleNorm: 0, openStock: 80 },
+      { name: "Xe bán tải FORD RANGER 29H-407.26", normLabel: "14 lít/100km", mode: "km", normVal: 14.0, idleNorm: 0, openStock: 80 },
+      { name: "Xe bán tải NISSAN NAVARA 29C-422.19", normLabel: "15 lít/100km", mode: "km", normVal: 15.0, idleNorm: 0, openStock: 80 },
+      { name: "Xe bán tải FORD RANGER 29H-160.86", normLabel: "17 lít/100km", mode: "km", normVal: 17.0, idleNorm: 0, openStock: 80 },
+      { name: "Xe tải thùng KIA FRONTIER 29K-069.34", normLabel: "15 lít/100km", mode: "km", normVal: 15.0, idleNorm: 0, openStock: 100 },
+      { name: "Xe bán tải TOYOTA HILUX 29C-934.52", normLabel: "16 lít/100km", mode: "km", normVal: 16.0, idleNorm: 0, openStock: 80 },
+      { name: "Xe bán tải FORD RANGER 29K-045.42", normLabel: "15 lít/100km", mode: "km", normVal: 15.0, idleNorm: 0, openStock: 80 },
+      { name: "Máy nén khí và trailer (Bộ thiết bị cứu hộ tàu bay)", normLabel: "Chưa có ĐM", mode: "none", normVal: 0, idleNorm: 0, openStock: 80 },
+      { name: "Xe tải thùng KIA FRONTIER 29K-045.61", normLabel: "15 lít/100km", mode: "km", normVal: 15.0, idleNorm: 0, openStock: 100 },
+      { name: "Xe bán tải FORD RANGER 29H-573.06", normLabel: "15 lít/100km", mode: "km", normVal: 15.0, idleNorm: 0, openStock: 80 },
+      { name: "Xe bán tải FORD RANGER 29K-070.96", normLabel: "15 lít/100km", mode: "km", normVal: 15.0, idleNorm: 0, openStock: 80 },
+      { name: "Máy phát điện BS FW23 23KVA", normLabel: "7 lít/giờ", mode: "hour", normVal: 7.0, idleNorm: 0, openStock: 200 }
+    ];
+
+    const STORAGE_KEY = "NB_FUEL_APP_V12";
+
+    let state = {
+      selectedMonth: "11/2026",
+      records: [],
+      master: [],
+      vehicleOdo: {},
+      monthlyExtraPrices: {},
+      dossierCheck: {}
+    };
+
+    let batchQueue = [];
+    let activeBatchId = null;
+    let singleAuditMode = false;
+
+    function extractMonthKey(dateStr) {
+      const s = String(dateStr || "").trim();
+      const m = s.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+      if (!m) return "";
+      const mm = String(Number(m[2])).padStart(2, "0");
+      const yyyy = m[3];
+      return `${mm}/${yyyy}`;
+    }
+
+    function formatMonthLabel(monthKey) {
+      if (!monthKey || monthKey === "ALL") return "Tất cả các tháng";
+      const parts = String(monthKey).split("/");
+      if (parts.length !== 2) return monthKey;
+      return `Tháng ${Number(parts[0])} năm ${parts[1]}`;
+    }
+
+    function getAvailableMonths() {
+      const set = new Set(["11/2026"]);
+      state.records.forEach(r => {
+        const mk = extractMonthKey(r.ngay);
+        if (mk) set.add(mk);
+      });
+      if (state.selectedMonth && state.selectedMonth !== "ALL") {
+        set.add(state.selectedMonth);
+      }
+      return Array.from(set).sort((a, b) => {
+        const [ma, ya] = a.split("/").map(Number);
+        const [mb, yb] = b.split("/").map(Number);
+        return (ya - yb) || (ma - mb);
+      });
+    }
+
+    function getMonthFilteredRecords(monthKey = state.selectedMonth) {
+      if (!monthKey || monthKey === "ALL") return state.records;
+      return state.records.filter(r => extractMonthKey(r.ngay) === monthKey);
+    }
+
+    function ensureMonthBucket(vehName, monthKey) {
+      const mk = monthKey && monthKey !== "ALL"
+        ? monthKey
+        : (state.selectedMonth && state.selectedMonth !== "ALL" ? state.selectedMonth : "11/2026");
+      const mInfo = state.master.find(m => m.name === vehName) || { openStock: 0 };
+      if (!state.vehicleOdo[vehName]) state.vehicleOdo[vehName] = { byMonth: {} };
+      if (!state.vehicleOdo[vehName].byMonth) state.vehicleOdo[vehName].byMonth = {};
+      if (!state.vehicleOdo[vehName].byMonth[mk]) {
+        const legacy = state.vehicleOdo[vehName];
+        state.vehicleOdo[vehName].byMonth[mk] = {
+          startOdo: mk === "11/2026" && vehName === "Xe bán tải TOYOTA HILUX 29C-934.52"
+            ? 249511
+            : (Number(legacy.startOdo) || 0),
+          endOverrides: { ...(legacy.endOverrides || {}) },
+          endMetric: legacy.endMetric,
+          idleHours: Number(legacy.idleHours) || 0,
+          closeStock: legacy.closeStock !== undefined ? Number(legacy.closeStock) : (Number(mInfo.openStock) || 0)
+        };
+      }
+      return state.vehicleOdo[vehName].byMonth[mk];
+    }
+
+    function initDefaultState() {
+      const records = RAW_T11_DATA.map((r, i) => ({
+        id: "rec_" + (i + 1) + "_" + Math.random().toString(36).slice(2, 6),
+        stt: r[0],
+        soHoaDon: r[1],
+        ngay: r[2],
+        bks: r[3],
+        doLit: Number(r[4]),
+        donGia: Number(r[5]),
+        thanhTien: Number(r[6]),
+        daXacNhan: false,
+        auditResult: null
+      }));
+
+      const master = DEFAULT_MASTER.map(m => ({ ...m }));
+      const vehicleOdo = {};
+      const dossierCheck = {};
+
+      master.forEach(m => {
+        vehicleOdo[m.name] = {
+          byMonth: {
+            "11/2026": {
+              startOdo: m.name === "Xe bán tải TOYOTA HILUX 29C-934.52" ? 249511 : 0,
+              endOverrides: {},
+              idleHours: 0,
+              closeStock: m.openStock
+            }
+          }
+        };
+        dossierCheck[m.name] = {
+          report: false,
+          invoice: false,
+          checkedInvoices: {},
+          summary: false,
+          logbook: false,
+          note: ""
+        };
+      });
+
+      state = { selectedMonth: "11/2026", records, master, vehicleOdo, monthlyExtraPrices: {}, dossierCheck };
+      saveState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.records) && Array.isArray(parsed.master)) {
+            state = {
+              selectedMonth: "11/2026",
+              monthlyExtraPrices: {},
+              vehicleOdo: {},
+              dossierCheck: {},
+              ...parsed
+            };
+            return;
+          }
+        }
+      } catch (e) {}
+      initDefaultState();
+    }
+
+    function resetDefaultData() {
+      if (!confirm("Khôi phục toàn bộ dữ liệu gốc?")) return;
+      localStorage.removeItem(STORAGE_KEY);
+      document.getElementById("reportPeriod").value = "Tháng 11 năm 2026";
+      initDefaultState();
+      refreshAll();
+    }
+
+    // ============================================================================
+    // 3. TIỆN ÍCH ĐỊNH DẠNG & ĐỐI SOÁT 31 PHƯƠNG TIỆN / BKS
+    // ============================================================================
+    const fmtNum = (n) => {
+      const num = Number(n || 0);
+      if (Number.isInteger(num)) return num.toLocaleString("vi-VN");
+      return num.toLocaleString("vi-VN", { maximumFractionDigits: 3 });
+    };
+    const fmtDec = (n, d = 1) => Number(n || 0).toLocaleString("vi-VN", { minimumFractionDigits: d, maximumFractionDigits: d });
+
+    function parseFuelQty(str) {
+      if (typeof str === "number") return isNaN(str) ? 0 : str;
+      if (str === undefined || str === null) return 0;
+      let s = String(str).trim().replace(/\s+/g, "");
+      if (!s) return 0;
+
+      if (s.includes(",") && s.includes(".")) {
+        const lastComma = s.lastIndexOf(",");
+        const lastDot = s.lastIndexOf(".");
+        s = lastComma > lastDot ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
+        const n = parseFloat(s);
+        return isNaN(n) ? 0 : n;
+      }
+
+      const sep = s.includes(",") ? "," : (s.includes(".") ? "." : null);
+      if (sep) {
+        const parts = s.split(sep);
+        if (parts.length === 2 && parts[1].length === 3) {
+          const n = parseFloat(`${parts[0]}.${parts[1]}`);
+          return isNaN(n) ? 0 : n;
+        }
+        if (parts.length > 2 && parts.slice(1).every(p => p.length === 3)) {
+          const n = parseFloat(parts.join(""));
+          return isNaN(n) ? 0 : n;
+        }
+        if (sep === ",") s = s.replace(",", ".");
+      }
+
+      const n = parseFloat(s);
+      return isNaN(n) ? 0 : n;
+    }
+
+    function parseVnNumber(str) {
+      if (typeof str === "number") return isNaN(str) ? 0 : str;
+      if (str === undefined || str === null) return 0;
+      let s = String(str).trim().replace(/\s+/g, "");
+      if (!s) return 0;
+      if (s.includes(",") && s.includes(".")) {
+        s = s.replace(/\./g, "").replace(",", ".");
+      } else if (s.includes(",")) {
+        const parts = s.split(",");
+        s = (parts[parts.length - 1].length === 3 && parts.length === 2) ? s.replace(",", "") : s.replace(",", ".");
+      } else if (s.includes(".")) {
+        const parts = s.split(".");
+        if (parts[parts.length - 1].length === 3 && parts.length === 2) {
+          const asInt = parseInt(parts[0] + parts[1], 10);
+          const asFloat = parseFloat(s);
+          if (parts[1] === "000" && asFloat < 10000) return asFloat;
+          return isNaN(asInt) ? asFloat : asInt;
+        }
+        if (parts.length > 2) s = s.replace(/\./g, "");
+      }
+      const n = parseFloat(s);
+      return isNaN(n) ? 0 : n;
+    }
+
+    function normalizePlateKey(str) {
+      let s = String(str || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      const vnPlate = s.match(/^(\d{2})([A-Z]{1,2})(\d{4,5})$/);
+      if (vnPlate) {
+        const digits = vnPlate[3].replace(/O/g, "0").replace(/[IL]/g, "1").replace(/S/g, "5").replace(/B/g, "8");
+        const letters = vnPlate[2].replace(/0/g, "O").replace(/1/g, "I").replace(/5/g, "S").replace(/8/g, "B");
+        return `${vnPlate[1]}${letters}${digits}`;
+      }
+      const hanCode = s.match(/^(HAN1\d*)(\d{4})$/);
+      if (hanCode) {
+        const head = hanCode[1].replace(/O/g, "0").replace(/[IL]/g, "1");
+        const tail = hanCode[2].replace(/O/g, "0").replace(/[IL]/g, "1").replace(/S/g, "5").replace(/B/g, "8");
+        return `${head}${tail}`;
+      }
+      return s;
+    }
+
+    function extractPlateOrCode(str) {
+      const raw = String(str || "").toUpperCase();
+      const hanMatches = raw.match(/\bHAN\s*1\s*2?\s*6?\s*-?\s*\d{2}\s*-?\s*\d{4}\b/g) || [];
+      if (hanMatches.length) {
+        const compact = hanMatches[0].replace(/[^A-Z0-9]/g, "");
+        if (/^HAN126\d{4}$/.test(compact)) return `HAN126-${compact.slice(6)}`;
+        if (/^HAN1\d{6}$/.test(compact)) return `HAN1-${compact.slice(4, 6)}-${compact.slice(6)}`;
+        return compact;
+      }
+
+      const plateMatches = raw.match(/\b\d{2}\s*[A-Z]{1,2}\s*[-.]?\s*\d{3}\s*\.?\s*\d{2}\b|\b\d{2}\s*[A-Z]{1,2}\s*[-.]?\s*\d{4}\b/g) || [];
+      if (plateMatches.length) {
+        const compact = plateMatches[0].replace(/[^A-Z0-9]/g, "");
+        const m5 = compact.match(/^(\d{2}[A-Z]{1,2})(\d{3})(\d{2})$/);
+        if (m5) return `${m5[1]}-${m5[2]}.${m5[3]}`;
+        const m4 = compact.match(/^(\d{2}[A-Z]{1,2})(\d{4})$/);
+        if (m4) return `${m4[1]}-${m4[2]}`;
+        return compact;
+      }
+      return "";
+    }
+
+    function getMasterVehiclesList() {
+      return state.master && state.master.length ? state.master.map(m => m.name) : DEFAULT_MASTER.map(m => m.name);
+    }
+
+    function matchStrictMasterVehicle(rawInput) {
+      const clean = String(rawInput || "").trim();
+      if (!clean) return null;
+      const masterList = getMasterVehiclesList();
+      const exact = masterList.find(v => v.toLowerCase() === clean.toLowerCase());
+      if (exact) return exact;
+
+      const code = extractPlateOrCode(clean);
+      if (code) {
+        const key = normalizePlateKey(code);
+        const byKey = masterList.find(v => {
+          const vCode = extractPlateOrCode(v);
+          return vCode && normalizePlateKey(vCode) === key;
+        });
+        if (byKey) return byKey;
+      }
+
+      if (!code) {
+        const lowerClean = clean.toLowerCase();
+        const byNameContain = masterList.find(v => {
+          const vCode = extractPlateOrCode(v);
+          return !vCode && lowerClean.includes(v.toLowerCase());
+        });
+        if (byNameContain) return byNameContain;
+      }
+      return null;
+    }
+
+    function resolveCanonicalVehicleName(rawInput) {
+      return matchStrictMasterVehicle(rawInput) || String(rawInput || "").trim();
+    }
+
+    function isSameVehicle(a, b) {
+      const sa = String(a || "").trim().toLowerCase();
+      const sb = String(b || "").trim().toLowerCase();
+      if (!sa || !sb) return false;
+      if (sa === sb) return true;
+      const ma = matchStrictMasterVehicle(sa);
+      const mb = matchStrictMasterVehicle(sb);
+      if (ma && mb) return ma === mb;
+      const ca = extractPlateOrCode(sa);
+      const cb = extractPlateOrCode(sb);
+      if (ca && cb) return normalizePlateKey(ca) === normalizePlateKey(cb);
+      return false;
+    }
+
+    function ensureVehicleInMaster(bks) {
+      const strictVeh = matchStrictMasterVehicle(bks);
+      const targetName = strictVeh || String(bks || "").trim();
+      if (!targetName) return "";
+
+      let found = state.master.find(m => m.name.toLowerCase() === targetName.toLowerCase());
+      if (!found) {
+        found = {
+          name: targetName,
+          normLabel: strictVeh ? "Chưa có ĐM" : "Ngoài DS 31 xe",
+          mode: "none",
+          normVal: 0,
+          idleNorm: 0,
+          openStock: 0
+        };
+        state.master.push(found);
+      }
+      if (!state.vehicleOdo[found.name]) state.vehicleOdo[found.name] = { byMonth: {} };
+      if (!state.monthlyExtraPrices[found.name]) state.monthlyExtraPrices[found.name] = [];
+      if (!state.dossierCheck[found.name]) {
+        state.dossierCheck[found.name] = { report: false, invoice: false, checkedInvoices: {}, summary: false, logbook: false, note: "" };
+      }
+      return found.name;
+    }
+
+    function getAllVehiclesOrdered() {
+      const list = getMasterVehiclesList().slice();
+      state.records.forEach(r => {
+        const clean = String(r.bks || "").trim();
+        if (!clean) return;
+        const nameToUse = matchStrictMasterVehicle(clean) || clean;
+        if (!list.includes(nameToUse)) list.push(nameToUse);
+      });
+      return list;
+    }
+
+    function getVehicleRecords(vehName, monthKey = state.selectedMonth) {
+      return getMonthFilteredRecords(monthKey).filter(r => isSameVehicle(r.bks, vehName));
+    }
+
+    function getVehiclePriceLines(vehName, monthKey = state.selectedMonth) {
+      const recs = getVehicleRecords(vehName, monthKey);
+      const lines = [];
+      recs.forEach(r => {
+        const p = Number(r.donGia || 0);
+        let found = lines.find(x => x.donGia === p);
+        if (!found) {
+          found = { id: "rec_p_" + p, fuel: "Do", donGia: p, soLuong: 0, thanhTien: 0, fromRecords: true };
+          lines.push(found);
+        }
+        found.soLuong += Number(r.doLit || 0);
+        found.thanhTien += Number(r.thanhTien || 0);
+      });
+
+      const extras = (state.monthlyExtraPrices && state.monthlyExtraPrices[vehName]) || [];
+      extras.forEach(ex => {
+        if (monthKey && monthKey !== "ALL" && ex.month && ex.month !== monthKey) return;
+        lines.push({
+          id: ex.id,
+          fuel: ex.fuel || "Do",
+          donGia: Number(ex.donGia || 0),
+          soLuong: Number(ex.soLuong || 0),
+          thanhTien: Math.round(Number(ex.soLuong || 0) * Number(ex.donGia || 0)),
+          fromRecords: false
+        });
+      });
+      return lines;
+    }
+
+    function computeVehicleOdoRows(vehName, monthKey = state.selectedMonth) {
+      const recs = getVehicleRecords(vehName, monthKey);
+      const bucket = ensureMonthBucket(vehName, monthKey);
+      let curStart = Number(bucket.startOdo || 0);
+      let totalRun = 0;
+
+      const rows = recs.map((rec, idx) => {
+        const startVal = curStart;
+        const hasOverride = bucket.endOverrides && bucket.endOverrides[rec.id] !== undefined && bucket.endOverrides[rec.id] !== "";
+        const endVal = hasOverride ? Number(bucket.endOverrides[rec.id]) : startVal;
+        const runVal = Math.max(0, endVal - startVal);
+        totalRun += runVal;
+        curStart = endVal;
+        return { ...rec, idx: idx + 1, startOdo: startVal, endOdo: endVal, hasOverride, runOdo: runVal };
+      });
+
+      return { rows, startOdo: Number(bucket.startOdo || 0), endOdo: curStart, totalRun };
+    }
+
+    // ============================================================================
+    // 4. LỌC & PHÂN TÁCH THEO TỪNG THÁNG
+    // ============================================================================
+    function renderMonthControls() {
+      const months = getAvailableMonths();
+      const cur = state.selectedMonth || "ALL";
+      const globalSel = document.getElementById("globalMonthSelect");
+      const logSel = document.getElementById("filterMonthLog");
+
+      const optsHtml = `<option value="ALL">Tất cả các tháng (${state.records.length} HĐ)</option>` +
+        months.map(mk => {
+          const cnt = state.records.filter(r => extractMonthKey(r.ngay) === mk).length;
+          return `<option value="${mk}">${formatMonthLabel(mk)} (${mk}) • ${cnt} HĐ</option>`;
+        }).join("");
+
+      globalSel.innerHTML = optsHtml;
+      logSel.innerHTML = optsHtml;
+      globalSel.value = cur;
+      logSel.value = cur;
+
+      const pillBar = document.getElementById("monthPillBar");
+      const allActive = cur === "ALL";
+      let pillsHtml = `
+        <button type="button" onclick="onGlobalMonthChange('ALL')"
+          class="px-3 py-1 rounded-full text-xs font-bold border transition ${allActive
+            ? "bg-sky-700 border-sky-700 text-white"
+            : "bg-slate-50 border-slate-300 text-slate-700 hover:bg-sky-50"}">
+          Tất cả (${state.records.length})
+        </button>`;
+
+      months.forEach(mk => {
+        const cnt = state.records.filter(r => extractMonthKey(r.ngay) === mk).length;
+        const active = cur === mk;
+        pillsHtml += `
+          <button type="button" onclick="onGlobalMonthChange('${mk}')"
+            class="px-3 py-1 rounded-full text-xs font-bold border transition ${active
+              ? "bg-emerald-600 border-emerald-600 text-white"
+              : "bg-white border-slate-300 text-slate-700 hover:bg-emerald-50"}">
+            ${formatMonthLabel(mk)} (${cnt})
+          </button>`;
+      });
+      pillBar.innerHTML = pillsHtml;
+
+      const scopeLabel = formatMonthLabel(cur);
+      document.getElementById("kpiMonthTag").textContent = cur === "ALL" ? "" : `• ${scopeLabel}`;
+      const vehBadge = document.getElementById("vehDetailMonthBadge");
+      if (vehBadge) vehBadge.textContent = scopeLabel;
+      const mTitleScope = document.getElementById("monthlyTitleScope");
+      if (mTitleScope) mTitleScope.textContent = cur === "ALL" ? "(TẤT CẢ CÁC THÁNG)" : `- ${scopeLabel.toUpperCase()}`;
+      const dScope = document.getElementById("dossierMonthScope");
+      if (dScope) dScope.textContent = cur === "ALL" ? "(Tất cả các tháng)" : `• ${scopeLabel}`;
+    }
+
+    function onGlobalMonthChange(monthKey) {
+      state.selectedMonth = monthKey || "ALL";
+      document.getElementById("reportPeriod").value =
+        state.selectedMonth !== "ALL" ? formatMonthLabel(state.selectedMonth) : "Tất cả các tháng";
+      saveState();
+      refreshAll();
+    }
+
+    // ============================================================================
+    // 5. CHUYỂN TAB & RENDER TỔNG QUAN
+    // ============================================================================
+    function switchTab(tab) {
+      ["log", "vehicle", "monthly", "master", "dossier"].forEach(t => {
+        document.getElementById("tab-" + t).classList.remove("tab-active");
+        document.getElementById("view-" + t).classList.add("hidden");
+      });
+      document.getElementById("tab-" + tab).classList.add("tab-active");
+      document.getElementById("view-" + tab).classList.remove("hidden");
+
+      if (tab === "log") renderLogTable();
+      if (tab === "vehicle") renderVehicleDetail();
+      if (tab === "monthly") renderMonthlyReport();
+      if (tab === "master") renderMasterTable();
+      if (tab === "dossier") renderDossierChecklist();
+    }
+
+    function refreshAll() {
+      renderMonthControls();
+      populateVehicleSelectors();
+      updateKPIs();
+      renderLogTable();
+      renderVehicleDetail();
+      renderMonthlyReport();
+      renderMasterTable();
+      renderDossierChecklist();
+      if (!document.getElementById("ocrModal").classList.contains("hidden")) {
+        renderBatchQueue();
+        runReconciliation();
+      }
+    }
+
+    function populateVehicleSelectors() {
+      const vehicles = getAllVehiclesOrdered();
+      const filterSel = document.getElementById("filterVehicleLog");
+      const prevFilter = filterSel.value;
+      filterSel.innerHTML = `<option value="">-- Tất cả phương tiện (${vehicles.length}) --</option>` +
+        vehicles.map(v => `<option value="${escHtml(v)}">${escHtml(v)}</option>`).join("");
+      if (vehicles.includes(prevFilter)) filterSel.value = prevFilter;
+
+      const detailSel = document.getElementById("selectVehicleDetail");
+      const prevDetail = detailSel.value;
+      const activeVehicles = vehicles.filter(v => getVehicleRecords(v).length > 0);
+      const pool = activeVehicles.length ? activeVehicles : vehicles;
+      detailSel.innerHTML = pool.map(v => {
+        const cnt = getVehicleRecords(v).length;
+        return `<option value="${escHtml(v)}">${escHtml(v)} (${cnt} phiếu)</option>`;
+      }).join("");
+      if (pool.includes(prevDetail)) {
+        detailSel.value = prevDetail;
+      } else if (pool.includes("Xe bán tải TOYOTA HILUX 29C-934.52")) {
+        detailSel.value = "Xe bán tải TOYOTA HILUX 29C-934.52";
+      }
+
+      document.getElementById("vehDatalist").innerHTML =
+        getMasterVehiclesList().map(v => `<option value="${escHtml(v)}"></option>`).join("");
+    }
+
+    function updateKPIs() {
+      const scopedRecords = getMonthFilteredRecords();
+      const monthlyRows = computeMonthlyRows();
+      const totalCount = scopedRecords.length;
+      const verifiedCount = scopedRecords.filter(r => Boolean(r.daXacNhan)).length;
+      const totalLiters = monthlyRows.reduce((s, r) => s + r.inLit, 0);
+      const totalMoney = monthlyRows.reduce((s, r) => s + r.inMoney, 0);
+      const activeVehCount = new Set(scopedRecords.map(r => resolveCanonicalVehicleName(r.bks).trim())).size;
+      const avgPrice = totalLiters > 0 ? Math.round(totalMoney / totalLiters) : 0;
+
+      document.getElementById("kpiCount").textContent = fmtNum(totalCount);
+      document.getElementById("kpiVerified").textContent = fmtNum(verifiedCount);
+      document.getElementById("kpiLiters").textContent = fmtNum(totalLiters);
+      document.getElementById("kpiAmount").textContent = fmtNum(totalMoney) + " ₫";
+      document.getElementById("kpiVehicles").textContent = fmtNum(activeVehCount);
+      document.getElementById("kpiAvgPrice").textContent = fmtNum(avgPrice);
+    }
+
+    function escHtml(str) {
+      return String(str || "").replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function escAttr(s) {
+      return String(s).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+    }
+
+    // ============================================================================
+    // 6. OCR (PDF + ẢNH) & ĐỐI SOÁT HÓA ĐƠN
+    // ============================================================================
+    function updateOcrModalHeader() {
+      const titleEl = document.getElementById("ocrModalTitle");
+      const subEl = document.getElementById("ocrModalSubtitle");
+      const uploadSec = document.getElementById("ocrUploadSection");
+
+      if (singleAuditMode) {
+        titleEl.innerHTML = `<i class="fa-solid fa-scale-balanced text-sky-600"></i> ĐỐI SOÁT CHI TIẾT HÓA ĐƠN ĐƯỢC CHỌN`;
+        subEl.textContent = "Đang hiển thị duy nhất hóa đơn tương ứng với dòng được chọn trên Nhật ký.";
+        uploadSec.classList.add("hidden");
+      } else {
+        titleEl.innerHTML = `<i class="fa-solid fa-file-arrow-up text-amber-500"></i> THÊM PHIẾU ĐỔ DẦU BẰNG TẢI FILE HÓA ĐƠN OCR`;
+        subEl.textContent = "Tải một hoặc nhiều file PDF hóa đơn điện tử / Ảnh scan để OCR, đối soát 31 phương tiện/BKS và lưu vào nhật ký.";
+        uploadSec.classList.remove("hidden");
+      }
+    }
+
+    function openOcrModal(recordId = null, triggerPicker = false) {
+      document.getElementById("ocrModal").classList.remove("hidden");
+      if (recordId) {
+        singleAuditMode = true;
+        updateOcrModalHeader();
+        const rec = state.records.find(r => r.id === recordId);
+        if (rec) {
+          const singleItem = {
+            batchId: "single_" + rec.id,
+            fileName: `Hóa đơn #${rec.soHoaDon} (${rec.ngay})`,
+            selected: true,
+            serial: "1C26MXD",
+            soHoaDon: rec.soHoaDon,
+            ngay: rec.ngay,
+            detectedCode: extractPlateOrCode(rec.bks) || rec.bks,
+            bks: rec.bks,
+            qty: rec.doLit,
+            price: rec.donGia,
+            amount: rec.thanhTien,
+            rawText: rec.auditResult && rec.auditResult.ocrText ? rec.auditResult.ocrText : ""
+          };
+          batchQueue = [singleItem];
+          activeBatchId = singleItem.batchId;
+          loadBatchItemToForm(singleItem);
+          renderBatchQueue();
+          setOcrProgress(`Đang đối soát duy nhất hóa đơn #${rec.soHoaDon}`, 100);
+        }
+      } else {
+        singleAuditMode = false;
+        updateOcrModalHeader();
+        renderBatchQueue();
+        if (activeBatchId) {
+          const cur = batchQueue.find(b => b.batchId === activeBatchId);
+          if (cur) loadBatchItemToForm(cur);
+        }
+        if (triggerPicker) {
+          setTimeout(() => document.getElementById("ocrFileInput")?.click(), 60);
+        }
+      }
+    }
+
+    function closeOcrModal() {
+      document.getElementById("ocrModal").classList.add("hidden");
+      if (singleAuditMode) {
+        singleAuditMode = false;
+        batchQueue = [];
+        activeBatchId = null;
+      }
+    }
+
+    function setOcrProgress(text, pct) {
+      document.getElementById("ocrStatusText").textContent = text;
+      document.getElementById("ocrProgressBar").style.width = `${Math.max(0, Math.min(100, pct))}%`;
+    }
+
+    function matchVehicleFromText(text) {
+      const normText = String(text || "").replace(/\s+/g, " ");
+      const detectedCode = extractPlateOrCode(normText);
+      const strictVeh = matchStrictMasterVehicle(normText);
+      return {
+        vehicle: strictVeh || "",
+        code: detectedCode || (strictVeh ? extractPlateOrCode(strictVeh) || strictVeh : "")
+      };
+    }
+
+    function extractBuyerSegment(rawText) {
+      const text = String(rawText || "").replace(/\r/g, "");
+      const match = text.match(/Họ(?:\s+và)?\s+tên\s+người\s+mua\s+hàng\s*:?\s*([\s\S]*?)\s*Tên\s+đơn\s*vị\s*:?/i);
+      if (!match) return "";
+      return match[1].replace(/[|\n\r]+/g, " ").replace(/\s+/g, " ").trim();
+    }
+
+    function extractFieldsFromText(rawText) {
+      const clean = String(rawText || "").replace(/\r/g, "");
+      let serial = "1C26MXD", soHoaDon = "", ngay = "", qty = 0, price = 0, amount = 0;
+
+      const serialMatch = clean.match(/Ký hiệu\s*[:\n|]+\s*([0-9A-Za-z]+)/i);
+      if (serialMatch) serial = serialMatch[1].trim();
+
+      const invMatch = clean.match(/(?:^|\n|\|)\s*Số\s*[:\n|]+\s*0*([0-9]{5,10})/i) || clean.match(/Số\s*[:\s]+([0-9]{6,10})/i);
+      if (invMatch) soHoaDon = invMatch[1].padStart(8, "0");
+
+      const dateMatch =
+        clean.match(/Ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})\s*năm\s*(\d{4})/i) ||
+        clean.match(/(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})/);
+      if (dateMatch) {
+        ngay = dateMatch[3]
+          ? `${String(dateMatch[1]).padStart(2, "0")}/${String(dateMatch[2]).padStart(2, "0")}/${dateMatch[3]}`
+          : dateMatch[1].replace(/-/g, "/");
+      }
+
+      const buyerSegment = extractBuyerSegment(clean);
+      const vehRes = matchVehicleFromText(buyerSegment || clean);
+      const bksDisplay = vehRes.vehicle || buyerSegment || "";
+      const detectedCode = extractPlateOrCode(buyerSegment) || extractPlateOrCode(clean) || vehRes.code || (buyerSegment || "Không rõ");
+
+      const lineItemMatch = clean.match(/(?:Dầu\s+Điêzen[^\n]*|Do\b[^\n]*)\n?\s*1?\s*[\|\s]*Lít\s*[\|\s]*([0-9.,]+)\s*[\|\s]*([0-9.,]+)\s*[\|\s]*([0-9.,]+)/i);
+      if (lineItemMatch) {
+        qty = parseFuelQty(lineItemMatch[1]);
+        price = Math.round(parseVnNumber(lineItemMatch[2]));
+        amount = Math.round(parseVnNumber(lineItemMatch[3]));
+      } else {
+        const qtyM = clean.match(/(?:Số lượng|SL|Lít)\s*[:\s|\n]*([0-9]+(?:[.,][0-9]{1,3})?)/i) || clean.match(/([0-9]+(?:[.,][0-9]{1,3})?)\s*(?:lít|lit)\b/i);
+        const totalM = clean.match(/Tổng tiền thanh toán\s*[:\s|\n]*([0-9.,]+)/i) || clean.match(/Cộng tiền hàng\s*[:\s|\n]*([0-9.,]+)/i) || clean.match(/Thành tiền\s*[:\s|\n]*([0-9.,]+)/i);
+        if (qtyM) qty = parseFuelQty(qtyM[1]);
+        if (totalM) amount = Math.round(parseVnNumber(totalM[1]));
+        if (qty > 0 && amount > 0) price = Math.round(amount / qty);
+      }
+
+      return { serial, soHoaDon, ngay, detectedCode, bks: bksDisplay, qty, price, amount };
+    }
+
+    function loadBatchItemToForm(item) {
+      if (!item) return;
+      document.getElementById("ocrSerial").value = item.serial || "";
+      document.getElementById("ocrInvNo").value = item.soHoaDon || "";
+      document.getElementById("ocrDate").value = item.ngay || "";
+      document.getElementById("ocrDetectedCode").value = item.detectedCode || "";
+      document.getElementById("ocrVehicle").value = item.bks || "";
+      document.getElementById("ocrQty").value = item.qty ?? 0;
+      document.getElementById("ocrPrice").value = item.price ?? 0;
+      document.getElementById("ocrAmount").value = item.amount ?? 0;
+      document.getElementById("ocrRawText").value = item.rawText || "";
+      runReconciliation();
+    }
+
+    function parseOcrTextToActive(rawText) {
+      const item = batchQueue.find(b => b.batchId === activeBatchId);
+      const parsed = extractFieldsFromText(rawText);
+      if (item) {
+        item.rawText = rawText;
+        if (parsed.serial) item.serial = parsed.serial;
+        if (parsed.soHoaDon) item.soHoaDon = parsed.soHoaDon;
+        if (parsed.ngay) item.ngay = parsed.ngay;
+        item.detectedCode = parsed.detectedCode;
+        if (parsed.bks) item.bks = parsed.bks;
+        if (parsed.qty > 0) item.qty = parsed.qty;
+        if (parsed.price > 0) item.price = parsed.price;
+        if (parsed.amount > 0) item.amount = parsed.amount;
+        loadBatchItemToForm(item);
+        renderBatchQueue();
+      }
+    }
+
+    function syncActiveBatchFromForm() {
+      const item = batchQueue.find(b => b.batchId === activeBatchId);
+      const qty = parseFuelQty(document.getElementById("ocrQty").value);
+      const price = parseVnNumber(document.getElementById("ocrPrice").value);
+      const amount = parseVnNumber(document.getElementById("ocrAmount").value) || Math.round(qty * price);
+      const bks = document.getElementById("ocrVehicle").value.trim();
+      document.getElementById("ocrDetectedCode").value = extractPlateOrCode(bks) || bks || "Không rõ";
+
+      if (item) {
+        item.serial = document.getElementById("ocrSerial").value.trim();
+        item.soHoaDon = document.getElementById("ocrInvNo").value.trim();
+        item.ngay = document.getElementById("ocrDate").value.trim();
+        item.detectedCode = extractPlateOrCode(bks) || bks || item.detectedCode;
+        item.bks = bks;
+        item.qty = qty;
+        item.price = price;
+        item.amount = amount;
+        renderBatchQueue();
+      }
+      runReconciliation();
+    }
+
+    function syncOcrAmountFromQtyPrice() {
+      const qty = parseFuelQty(document.getElementById("ocrQty").value);
+      const price = parseVnNumber(document.getElementById("ocrPrice").value);
+      if (qty > 0 && price > 0) {
+        document.getElementById("ocrAmount").value = Math.round(qty * price);
+      }
+    }
+
+    async function extractTextFromPdf(file, fileIdx, totalFiles, ocrWorker) {
+      const buf = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+      let fullText = "";
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const basePct = Math.round((fileIdx / totalFiles) * 100);
+        setOcrProgress(`File ${fileIdx + 1}/${totalFiles} (${file.name}) - trang ${p}/${pdf.numPages}...`, basePct + Math.round(50 / totalFiles));
+        const page = await pdf.getPage(p);
+        const content = await page.getTextContent();
+        const lines = [];
+        let curLine = "", lastY = null;
+        for (const item of content.items) {
+          const y = item.transform ? Math.round(item.transform[5]) : null;
+          if (lastY !== null && y !== null && Math.abs(y - lastY) > 4) {
+            lines.push(curLine.trim());
+            curLine = "";
+          }
+          curLine += (item.str || "") + " ";
+          lastY = y;
+        }
+        if (curLine.trim()) lines.push(curLine.trim());
+        fullText += lines.join("\n") + "\n";
+      }
+      if (fullText.trim().length >= 25) return fullText;
+
+      const page = await pdf.getPage(1);
+      const viewport = page.getViewport({ scale: 2.0 });
+      const canvas = document.createElement("canvas");
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+      return await extractTextFromImage(canvas, file.name, fileIdx, totalFiles, ocrWorker);
+    }
+
+    async function getSharedOcrWorker() {
+      if (!window.__sharedOcrWorker) {
+        window.__sharedOcrWorker = await Tesseract.createWorker("vie+eng", 1, {
+          logger: m => {
+            if (m.status === "recognizing text" && typeof m.progress === "number") {
+              document.getElementById("ocrStatusText").textContent = `Đang OCR... ${Math.round(m.progress * 100)}%`;
+            }
+          }
+        });
+      }
+      return window.__sharedOcrWorker;
+    }
+
+    async function extractTextFromImage(source, fileName, fileIdx, totalFiles, ocrWorker) {
+      const worker = ocrWorker || await getSharedOcrWorker();
+      setOcrProgress(`Đang OCR ${fileIdx + 1}/${totalFiles}: ${fileName}...`, Math.round(((fileIdx + 0.5) / totalFiles) * 100));
+      const ret = await worker.recognize(source);
+      return ret.data.text || "";
+    }
+
+    document.getElementById("ocrFileInput").addEventListener("change", async function (e) {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      singleAuditMode = false;
+      updateOcrModalHeader();
+      document.getElementById("ocrDropLabel").textContent = `Đã chọn ${files.length} file hóa đơn`;
+
+      let worker = null;
+      const hasImage = files.some(f => !(f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf")));
+      if (hasImage) {
+        setOcrProgress("Đang khởi tạo bộ nhận dạng OCR...", 5);
+        worker = await getSharedOcrWorker();
+      }
+
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const batchId = "b_" + Date.now() + "_" + i + "_" + Math.random().toString(36).slice(2, 5);
+        try {
+          const text = (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"))
+            ? await extractTextFromPdf(file, i, files.length, worker)
+            : await extractTextFromImage(file, file.name, i, files.length, worker);
+          const parsed = extractFieldsFromText(text);
+          const item = {
+            batchId,
+            fileName: file.name,
+            selected: true,
+            ...parsed,
+            amount: parsed.amount || Math.round((parsed.qty || 0) * (parsed.price || 0)),
+            rawText: text
+          };
+          batchQueue.push(item);
+          if (!activeBatchId) activeBatchId = item.batchId;
+        } catch (err) {
+          batchQueue.push({
+            batchId, fileName: file.name, selected: false, serial: "", soHoaDon: "", ngay: "",
+            detectedCode: "Lỗi đọc file", bks: "", qty: 0, price: 0, amount: 0, rawText: "Lỗi: " + err.message
+          });
+        }
+        setOcrProgress(`Đã xử lý ${i + 1}/${files.length} file...`, Math.round(((i + 1) / files.length) * 100));
+        renderBatchQueue();
+      }
+
+      const activeItem = batchQueue.find(b => b.batchId === activeBatchId) || batchQueue[batchQueue.length - 1];
+      if (activeItem) {
+        activeBatchId = activeItem.batchId;
+        loadBatchItemToForm(activeItem);
+      }
+      setOcrProgress(`Hoàn tất OCR & đối soát hàng loạt ${files.length} file.`, 100);
+      e.target.value = "";
+    });
+
+    function findMatchingSystemRecord(invNo, vehName, dateStr) {
+      const cleanInv = String(invNo || "").trim().replace(/^0+/, "");
+      if (cleanInv) {
+        const byInv = state.records.find(r => String(r.soHoaDon || "").trim().replace(/^0+/, "") === cleanInv);
+        if (byInv) return byInv;
+      }
+      if (vehName && dateStr) {
+        return state.records.find(r => isSameVehicle(r.bks, vehName) && r.ngay.trim() === dateStr.trim()) || null;
+      }
+      return null;
+    }
+
+    function getItemReconSummary(item) {
+      const matched = findMatchingSystemRecord(item.soHoaDon, item.bks, item.ngay);
+      const strictVeh = matchStrictMasterVehicle(item.bks);
+      const qty = parseFuelQty(item.qty);
+      const price = parseVnNumber(item.price);
+      const amount = parseVnNumber(item.amount) || Math.round(qty * price);
+
+      if (!item.bks || qty <= 0) return { status: "incomplete", label: "Thiếu TT / SL", badgeClass: "bg-rose-100 text-rose-800", matched };
+      if (!strictVeh) return { status: "mismatch", label: "Sai BKS (Ngoài 31 xe)", badgeClass: "bg-rose-100 text-rose-800", matched };
+      if (!matched) return { status: "new", label: "Khớp 31 xe (HĐ mới)", badgeClass: "bg-sky-100 text-sky-800", matched: null };
+
+      const sameDate = (matched.ngay || "").trim() === (item.ngay || "").trim();
+      const sameVeh = isSameVehicle(matched.bks, strictVeh);
+      const sameQty = Math.abs(Number(matched.doLit) - qty) < 0.001;
+      const samePrice = Math.abs(Number(matched.donGia) - price) <= 1;
+      const sameAmt = Math.abs(Number(matched.thanhTien) - amount) <= 1;
+
+      if (sameDate && sameVeh && sameQty && samePrice && sameAmt) {
+        return { status: "matched", label: "Khớp nhật ký", badgeClass: "bg-emerald-100 text-emerald-800", matched };
+      }
+      return { status: "mismatch", label: "Lệch số liệu", badgeClass: "bg-amber-100 text-amber-800", matched };
+    }
+
+    function renderBatchQueue() {
+      document.getElementById("batchCountLabel").textContent = batchQueue.length;
+      const tbody = document.getElementById("batchQueueBody");
+      if (!batchQueue.length) {
+        tbody.innerHTML = `<tr><td colspan="10" class="px-3 py-5 text-center text-slate-400">Chưa có hóa đơn nào trong danh sách</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = batchQueue.map((item, idx) => {
+        const sum = getItemReconSummary(item);
+        const isActive = item.batchId === activeBatchId;
+        const resolvedVeh = matchStrictMasterVehicle(item.bks) || item.detectedCode || item.bks || "-";
+        return `
+          <tr class="${isActive ? "bg-sky-50" : "hover:bg-slate-50"}">
+            <td class="px-2 py-1.5 text-center">
+              <input type="checkbox" ${item.selected ? "checked" : ""} onchange="toggleBatchSelect('${item.batchId}', this.checked)" />
+            </td>
+            <td class="px-2 py-1.5 font-medium text-slate-700 max-w-[160px] truncate" title="${escHtml(item.fileName)}">${idx + 1}. ${escHtml(item.fileName)}</td>
+            <td class="px-2 py-1.5 font-mono font-semibold">${escHtml(item.soHoaDon || "-")}</td>
+            <td class="px-2 py-1.5">${escHtml(item.ngay || "-")}</td>
+            <td class="px-2 py-1.5 max-w-[220px] truncate" title="${escHtml(item.bks)}">${escHtml(resolvedVeh)}</td>
+            <td class="px-2 py-1.5 num font-semibold text-sky-700">${fmtNum(item.qty)}</td>
+            <td class="px-2 py-1.5 num">${fmtNum(item.price)}</td>
+            <td class="px-2 py-1.5 num font-semibold">${fmtNum(item.amount)}</td>
+            <td class="px-2 py-1.5 text-center">
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${sum.badgeClass}">${sum.label}</span>
+            </td>
+            <td class="px-2 py-1.5 text-center whitespace-nowrap">
+              <button type="button" onclick="selectBatchItem('${item.batchId}')" class="text-sky-700 hover:underline font-semibold mr-1">Xem</button>
+              <button type="button" onclick="removeBatchItem('${item.batchId}')" class="text-rose-500 hover:text-rose-700" title="Xóa khỏi danh sách">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </td>
+          </tr>`;
+      }).join("");
+    }
+
+    function selectBatchItem(batchId) {
+      activeBatchId = batchId;
+      const item = batchQueue.find(b => b.batchId === batchId);
+      if (item) loadBatchItemToForm(item);
+      renderBatchQueue();
+    }
+
+    function toggleBatchSelect(batchId, checked) {
+      const item = batchQueue.find(b => b.batchId === batchId);
+      if (item) item.selected = checked;
+    }
+
+    function selectAllBatch(checked) {
+      batchQueue.forEach(b => b.selected = checked);
+      renderBatchQueue();
+    }
+
+    function removeBatchItem(batchId) {
+      batchQueue = batchQueue.filter(b => b.batchId !== batchId);
+      if (activeBatchId === batchId) activeBatchId = batchQueue.length ? batchQueue[0].batchId : null;
+      renderBatchQueue();
+      if (activeBatchId) loadBatchItemToForm(batchQueue.find(b => b.batchId === activeBatchId));
+    }
+
+    function clearBatchQueue() {
+      if (!batchQueue.length) return;
+      batchQueue = [];
+      activeBatchId = null;
+      renderBatchQueue();
+      document.getElementById("reconTableBody").innerHTML = `<tr><td colspan="4" class="px-3 py-6 text-center text-slate-400">Chọn hoặc tải file hóa đơn để đối soát</td></tr>`;
+      document.getElementById("reconBadge").textContent = "Chưa có dữ liệu";
+    }
+
+    function buildAuditInfo(bksRaw, matchedVeh) {
+      const strictVeh = matchStrictMasterVehicle(bksRaw);
+      const codeDetected = extractPlateOrCode(bksRaw) || bksRaw || "Không rõ";
+      if (strictVeh) {
+        if (matchedVeh && !isSameVehicle(matchedVeh, strictVeh)) {
+          return { status: "mismatch", label: `Lệch xe (${strictVeh} ≠ ${matchedVeh})`, ocrText: bksRaw, matchedVehicle: strictVeh };
+        }
+        return { status: "matched", label: `Khớp: ${strictVeh}`, ocrText: bksRaw, matchedVehicle: strictVeh };
+      }
+      return { status: "mismatch", label: `Không khớp 31 xe (${codeDetected})`, ocrText: bksRaw, matchedVehicle: "" };
+    }
+
+    function saveItemsToLog(itemsToSave) {
+      let added = 0, updated = 0, skipped = 0;
+      itemsToSave.forEach(item => {
+        const qty = parseFuelQty(item.qty);
+        if (!item.bks || qty <= 0) { skipped++; return; }
+        const strictVeh = matchStrictMasterVehicle(item.bks);
+        const bksToSave = strictVeh || ensureVehicleInMaster(item.bks);
+        if (strictVeh) ensureVehicleInMaster(strictVeh);
+
+        const price = parseVnNumber(item.price);
+        const amount = parseVnNumber(item.amount) || Math.round(qty * price);
+        const ngay = item.ngay || "30/11/2026";
+        const mk = extractMonthKey(ngay);
+        if (mk && state.selectedMonth !== "ALL" && state.selectedMonth !== mk) state.selectedMonth = mk;
+
+        const soHoaDon = item.soHoaDon || ("OCR-" + Date.now().toString().slice(-6));
+        const matched = findMatchingSystemRecord(soHoaDon, bksToSave, ngay);
+        const auditInfo = buildAuditInfo(item.bks, matched ? matched.bks : "");
+        const isValidMaster = Boolean(strictVeh);
+
+        if (matched) {
+          matched.soHoaDon = soHoaDon;
+          matched.ngay = ngay;
+          matched.bks = bksToSave;
+          matched.doLit = qty;
+          matched.donGia = price;
+          matched.thanhTien = amount;
+          matched.daXacNhan = isValidMaster;
+          matched.auditResult = auditInfo;
+          updated++;
+        } else {
+          state.records.push({
+            id: "ocr_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+            stt: state.records.length + 1,
+            soHoaDon, ngay, bks: bksToSave, doLit: qty, donGia: price, thanhTien: amount,
+            daXacNhan: isValidMaster, auditResult: auditInfo
+          });
+          added++;
+        }
+      });
+      state.records.forEach((r, idx) => r.stt = idx + 1);
+      return { added, updated, skipped };
+    }
+
+    function applyBatchInvoices(saveAll = false) {
+      if (!batchQueue.length) return alert("Danh sách hóa đơn đang trống.");
+      const targetList = saveAll ? [...batchQueue] : batchQueue.filter(b => b.selected);
+      if (!targetList.length) return alert("Không có hóa đơn nào được chọn để nạp.");
+
+      const savedIds = new Set(targetList.filter(i => i.bks && parseFuelQty(i.qty) > 0).map(i => i.batchId));
+      const res = saveItemsToLog(targetList);
+      if (!savedIds.size) return alert("Không có hóa đơn hợp lệ (cần có phương tiện và số lượng > 0) để lưu.");
+
+      batchQueue = batchQueue.filter(b => !savedIds.has(b.batchId));
+      activeBatchId = batchQueue.length ? batchQueue[0].batchId : null;
+      saveState();
+      refreshAll();
+
+      if (saveAll && batchQueue.length === 0) closeOcrModal();
+      else if (activeBatchId) loadBatchItemToForm(batchQueue.find(b => b.batchId === activeBatchId));
+
+      alert(`Đã lưu vào Nhật ký: thêm mới ${res.added} hóa đơn, cập nhật ${res.updated} hóa đơn${res.skipped ? `, bỏ qua ${res.skipped} dòng thiếu dữ liệu` : ""}.`);
+    }
+
+    function runReconciliation() {
+      const invNo = document.getElementById("ocrInvNo").value.trim();
+      const dateStr = document.getElementById("ocrDate").value.trim();
+      const vehRaw = document.getElementById("ocrVehicle").value.trim();
+      const qty = parseFuelQty(document.getElementById("ocrQty").value);
+      const price = parseVnNumber(document.getElementById("ocrPrice").value);
+      const amount = parseVnNumber(document.getElementById("ocrAmount").value) || Math.round(qty * price);
+
+      const matched = findMatchingSystemRecord(invNo, vehRaw, dateStr);
+      const strictVeh = matchStrictMasterVehicle(vehRaw);
+      const btnOverwrite = document.getElementById("btnOverwriteRecon");
+      const badge = document.getElementById("reconBadge");
+      const tbody = document.getElementById("reconTableBody");
+
+      const vehOk = Boolean(strictVeh) && (!matched || isSameVehicle(matched.bks, strictVeh));
+      const qtyOk = matched ? (Math.abs(Number(matched.doLit) - qty) < 0.001) : (qty > 0);
+      const priceOk = matched ? (Math.abs(Number(matched.donGia) - price) <= 1) : (price > 0);
+      const amtOk = matched ? (Math.abs(Number(matched.thanhTien) - amount) <= 1) : (amount > 0);
+      const vehNote = !vehRaw ? "Thiếu xe" : (!strictVeh ? "Không có trong 31 xe" : (vehOk ? "Khớp 31 xe" : "Lệch xe"));
+
+      const checks = [
+        { label: "Số hóa đơn", ocrVal: invNo || "-", sysVal: matched ? matched.soHoaDon : "Chưa có trên nhật ký", ok: matched ? String(matched.soHoaDon).replace(/^0+/, "") === invNo.replace(/^0+/, "") : false, note: matched ? "Trùng số HĐ" : "Phiếu mới" },
+        { label: "Ngày hóa đơn", ocrVal: dateStr || "-", sysVal: matched ? matched.ngay : "-", ok: matched ? matched.ngay.trim() === dateStr : true, note: matched ? (matched.ngay.trim() === dateStr ? "Khớp" : "Lệch ngày") : "-" },
+        { label: "Phương tiện / BKS (31 xe)", ocrVal: vehRaw || "-", sysVal: strictVeh || (matched ? matched.bks : "Không khớp danh mục 31 xe"), ok: vehOk, note: vehNote },
+        { label: "Số lượng Do (lít)", ocrVal: fmtNum(qty), sysVal: matched ? fmtNum(matched.doLit) : "-", ok: qtyOk, note: matched ? (qtyOk ? "Khớp" : `Lệch ${fmtNum(qty - Number(matched.doLit))} lít`) : "-" },
+        { label: "Đơn giá (VNĐ)", ocrVal: fmtNum(price), sysVal: matched ? fmtNum(matched.donGia) : "-", ok: priceOk, note: matched ? (priceOk ? "Khớp" : `Lệch ${fmtNum(price - Number(matched.donGia))} đ`) : "-" },
+        { label: "Thành tiền (VNĐ)", ocrVal: fmtNum(amount), sysVal: matched ? fmtNum(matched.thanhTien) : "-", ok: amtOk, note: matched ? (amtOk ? "Khớp" : `Lệch ${fmtNum(amount - Number(matched.thanhTien))} đ`) : "Tính toán OK" }
+      ];
+
+      tbody.innerHTML = checks.map(c => `
+        <tr>
+          <td class="px-3 py-2 font-semibold text-slate-700">${c.label}</td>
+          <td class="px-3 py-2 font-medium">${escHtml(c.ocrVal)}</td>
+          <td class="px-3 py-2 text-slate-600">${escHtml(c.sysVal)}</td>
+          <td class="px-3 py-2 text-center">
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${c.ok ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-800"}">
+              <i class="fa-solid ${c.ok ? "fa-check" : "fa-triangle-exclamation"}"></i> ${escHtml(c.note)}
+            </span>
+          </td>
+        </tr>`).join("");
+
+      if (!strictVeh && vehRaw) {
+        badge.className = "text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800";
+        badge.textContent = "KHÔNG KHỚP BKS / MÃ TRONG DANH MỤC 31 XE";
+      } else if (matched) {
+        btnOverwrite.classList.remove("hidden");
+        matched.auditResult = buildAuditInfo(vehRaw, matched.bks);
+        if (checks.every(c => c.ok) && !matched.daXacNhan) matched.daXacNhan = true;
+        saveState();
+        badge.className = checks.every(c => c.ok)
+          ? "text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800"
+          : "text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800";
+        badge.textContent = checks.every(c => c.ok) ? "ĐÃ KHỚP HOÀN TOÀN & XÁC NHẬN" : "PHÁT HIỆN CHÊNH LỆCH VỚI PHIẾU CŨ";
+      } else {
+        btnOverwrite.classList.add("hidden");
+        badge.className = "text-xs font-bold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800";
+        badge.textContent = "KHỚP 31 XE • HÓA ĐƠN MỚI";
+      }
+    }
+
+    function applyOcrInvoice(mode) {
+      const soHoaDon = document.getElementById("ocrInvNo").value.trim();
+      const ngay = document.getElementById("ocrDate").value.trim() || "30/11/2026";
+      const bksRaw = document.getElementById("ocrVehicle").value.trim();
+      const doLit = parseFuelQty(document.getElementById("ocrQty").value);
+      const donGia = parseVnNumber(document.getElementById("ocrPrice").value);
+      const thanhTien = parseVnNumber(document.getElementById("ocrAmount").value) || Math.round(doLit * donGia);
+
+      if (!bksRaw || doLit <= 0) return alert("Vui lòng kiểm tra Phương tiện và Số lượng (> 0) trước khi lưu.");
+
+      const strictVeh = matchStrictMasterVehicle(bksRaw);
+      const bksToSave = strictVeh || ensureVehicleInMaster(bksRaw);
+      if (strictVeh) ensureVehicleInMaster(strictVeh);
+
+      const mk = extractMonthKey(ngay);
+      if (mk && state.selectedMonth !== "ALL") state.selectedMonth = mk;
+
+      const matched = findMatchingSystemRecord(soHoaDon, bksToSave, ngay);
+      const auditInfo = buildAuditInfo(bksRaw, matched ? matched.bks : "");
+      const isValidMaster = Boolean(strictVeh);
+
+      if (mode === "overwrite" && matched) {
+        Object.assign(matched, {
+          soHoaDon: soHoaDon || matched.soHoaDon,
+          ngay, bks: bksToSave, doLit, donGia, thanhTien,
+          daXacNhan: isValidMaster, auditResult: auditInfo
+        });
+      } else {
+        state.records.push({
+          id: "ocr_" + Date.now(),
+          stt: state.records.length + 1,
+          soHoaDon: soHoaDon || ("OCR-" + Date.now().toString().slice(-6)),
+          ngay, bks: bksToSave, doLit, donGia, thanhTien,
+          daXacNhan: isValidMaster, auditResult: auditInfo
+        });
+      }
+
+      if (activeBatchId) {
+        batchQueue = batchQueue.filter(b => b.batchId !== activeBatchId);
+        activeBatchId = batchQueue.length ? batchQueue[0].batchId : null;
+      }
+
+      saveState();
+      refreshAll();
+      if (activeBatchId) loadBatchItemToForm(batchQueue.find(b => b.batchId === activeBatchId));
+      else closeOcrModal();
+    }
+
+    // ============================================================================
+    // 7. NHẬT KÝ & IMPORT EXCEL
+    // ============================================================================
+    function toggleVerifyRecord(id) {
+      const rec = state.records.find(r => r.id === id);
+      if (!rec) return;
+      rec.daXacNhan = !rec.daXacNhan;
+      saveState();
+      updateKPIs();
+      renderLogTable();
+    }
+
+    function getRecordAuditBadge(rec) {
+      if (rec.auditResult && rec.auditResult.label) {
+        const isMatched = rec.auditResult.status === "matched";
+        const cls = isMatched
+          ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
+          : "bg-rose-100 text-rose-800 border border-rose-200";
+        const icon = isMatched ? "fa-circle-check" : "fa-triangle-exclamation";
+        const title = rec.auditResult.ocrText
+          ? `Chuỗi OCR: ${rec.auditResult.ocrText} -> ${rec.auditResult.matchedVehicle || "Không khớp 31 xe"}`
+          : rec.auditResult.label;
+        return `<span title="${escHtml(title)}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${cls}"><i class="fa-solid ${icon}"></i> ${escHtml(rec.auditResult.label)}</span>`;
+      }
+      const strictVeh = matchStrictMasterVehicle(rec.bks);
+      if (strictVeh) {
+        return `<span title="Khớp danh mục 31 phương tiện/BKS chuẩn" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-sky-50 text-sky-700 border border-sky-200"><i class="fa-solid fa-car-side"></i> Chuẩn: ${escHtml(strictVeh)}</span>`;
+      }
+      return `<span title="BKS/mã không nằm trong danh mục 31 phương tiện chuẩn" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 border border-rose-200"><i class="fa-solid fa-triangle-exclamation"></i> Không khớp 31 xe</span>`;
+    }
+
+    function renderLogTable() {
+      const q = (document.getElementById("searchLog").value || "").trim().toLowerCase();
+      const vehFilter = document.getElementById("filterVehicleLog").value;
+      const verFilter = document.getElementById("filterVerifiedLog").value;
+      const filtered = getMonthFilteredRecords().filter(r => {
+        const matchVeh = !vehFilter || isSameVehicle(r.bks, vehFilter);
+        const matchVer = !verFilter || (verFilter === "verified" && Boolean(r.daXacNhan)) || (verFilter === "unverified" && !r.daXacNhan);
+        const auditText = r.auditResult && r.auditResult.label ? r.auditResult.label.toLowerCase() : "";
+        const matchQ = !q || String(r.soHoaDon).toLowerCase().includes(q) || String(r.ngay).toLowerCase().includes(q) || String(r.bks).toLowerCase().includes(q) || auditText.includes(q);
+        return matchVeh && matchVer && matchQ;
+      });
+
+      const tbody = document.getElementById("logTableBody");
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="10" class="px-4 py-8 text-center text-slate-400">Không có dữ liệu phù hợp trong kỳ đang chọn</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map((r, i) => {
+        const verified = Boolean(r.daXacNhan);
+        return `
+          <tr class="hover:bg-sky-50/50 ${verified ? "bg-emerald-50/30" : ""}">
+            <td class="px-3 py-2 text-center text-slate-500">${i + 1}</td>
+            <td class="px-3 py-2 font-mono font-semibold text-slate-700">${escHtml(r.soHoaDon)}</td>
+            <td class="px-3 py-2">${escHtml(r.ngay)}</td>
+            <td class="px-3 py-2 font-medium text-slate-800">${escHtml(r.bks)}</td>
+            <td class="px-3 py-2">${getRecordAuditBadge(r)}</td>
+            <td class="px-3 py-2 num font-semibold text-sky-700">${fmtNum(r.doLit)}</td>
+            <td class="px-3 py-2 num">${fmtNum(r.donGia)}</td>
+            <td class="px-3 py-2 num font-semibold">${fmtNum(r.thanhTien)}</td>
+            <td class="px-3 py-2 text-center">
+              <button type="button" onclick="toggleVerifyRecord('${r.id}')" title="${verified ? "Đã xác nhận" : "Chưa xác nhận"}"
+                class="inline-flex items-center justify-center w-7 h-7 rounded-full border transition ${verified ? "bg-emerald-600 border-emerald-600 text-white" : "bg-white border-slate-300 text-slate-300 hover:border-emerald-500"}">
+                <i class="fa-solid fa-check text-xs"></i>
+              </button>
+            </td>
+            <td class="px-3 py-2 text-center whitespace-nowrap">
+              <button type="button" onclick="openOcrModal('${r.id}')" title="Đối soát hóa đơn dòng này" class="text-sky-600 hover:text-sky-800 px-1.5 py-1">
+                <i class="fa-solid fa-scale-balanced"></i>
+              </button>
+              <button type="button" onclick="deleteRecord('${r.id}')" title="Xóa phiếu" class="text-rose-500 hover:text-rose-700 px-1.5 py-1">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </td>
+          </tr>`;
+      }).join("");
+    }
+
+    function deleteRecord(id) {
+      if (!confirm("Xóa dòng phiếu này?")) return;
+      state.records = state.records.filter(r => r.id !== id);
+      state.records.forEach((r, idx) => r.stt = idx + 1);
+      saveState();
+      refreshAll();
+    }
+
+    document.getElementById("excelFileInput").addEventListener("change", function (e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (evt) {
+        try {
+          const data = new Uint8Array(evt.target.result);
+          const wb = XLSX.read(data, { type: "array" });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+
+          let headerIdx = 0;
+          for (let i = 0; i < Math.min(15, rows.length); i++) {
+            const line = rows[i].map(c => String(c).trim().toLowerCase());
+            if (line.includes("bks") || line.includes("số hóa đơn") || line.includes("do")) {
+              headerIdx = i;
+              break;
+            }
+          }
+
+          const headers = rows[headerIdx].map(h => String(h).trim());
+          const colIdx = (names, fallback) => {
+            for (const n of names) {
+              const idx = headers.findIndex(h => h.toLowerCase() === n.toLowerCase());
+              if (idx !== -1) return idx;
+            }
+            return fallback;
+          };
+
+          const iSoHD = colIdx(["Số hóa đơn", "Số phiếu"], 1);
+          const iNgay = colIdx(["Ngày hóa đơn", "Ngày tháng"], 2);
+          const iBKS = colIdx(["BKS", "Phương tiện", "Tên thiết bị"], 5);
+          const iDo = colIdx(["Do", "Số lượng", "Do (lit) NB"], 6);
+          const iDonGia = colIdx(["Đơn giá"], 7);
+          const iThanhTien = colIdx(["Tổng tiền", "Thành tiền"], 10);
+
+          const imported = [];
+          for (let r = headerIdx + 1; r < rows.length; r++) {
+            const row = rows[r];
+            if (!row || !row.length) continue;
+            const firstCell = String(row[0] || "").trim().toLowerCase();
+            if (firstCell.startsWith("tổng") || firstCell.startsWith("cộng")) continue;
+
+            const bksVal = String(row[iBKS] || "").trim();
+            const litVal = parseFuelQty(row[iDo]);
+            if (!bksVal || isNaN(litVal) || litVal <= 0) continue;
+
+            const priceVal = parseVnNumber(row[iDonGia]) || 0;
+            const moneyVal = parseVnNumber(row[iThanhTien]) || Math.round(litVal * priceVal);
+
+            let dateVal = row[iNgay];
+            if (dateVal instanceof Date) {
+              dateVal = `${String(dateVal.getDate()).padStart(2, "0")}/${String(dateVal.getMonth() + 1).padStart(2, "0")}/${dateVal.getFullYear()}`;
+            } else {
+              dateVal = String(dateVal || "").trim();
+            }
+
+            const strictVeh = matchStrictMasterVehicle(bksVal);
+            const bksToSave = strictVeh || ensureVehicleInMaster(bksVal);
+            if (strictVeh) ensureVehicleInMaster(strictVeh);
+
+            imported.push({
+              id: "imp_" + Date.now() + "_" + r,
+              stt: imported.length + 1,
+              soHoaDon: String(row[iSoHD] || "").trim(),
+              ngay: dateVal,
+              bks: bksToSave,
+              doLit: litVal,
+              donGia: priceVal,
+              thanhTien: moneyVal,
+              daXacNhan: Boolean(strictVeh),
+              auditResult: strictVeh ? null : buildAuditInfo(bksVal, "")
+            });
+          }
+
+          if (!imported.length) return alert("Không tìm thấy dòng hóa đơn hợp lệ trong file Excel.");
+
+          const modeReplace = confirm(
+            `Đã đọc được ${imported.length} phiếu từ "${file.name}".\n\n` +
+            `Nhấn OK để THAY THẾ toàn bộ dữ liệu hiện tại,\n` +
+            `hoặc nhấn Cancel để NỐI THÊM vào danh sách hiện tại.`
+          );
+
+          if (modeReplace) {
+            state.records = imported;
+          } else {
+            state.records = state.records.concat(imported);
+            state.records.forEach((rec, i) => rec.stt = i + 1);
+          }
+
+          const firstMk = extractMonthKey(imported[0].ngay);
+          const mMatch = file.name.match(/T(\d{1,2})[._-](\d{4})/i);
+          if (firstMk) {
+            state.selectedMonth = firstMk;
+            document.getElementById("reportPeriod").value = formatMonthLabel(firstMk);
+          } else if (mMatch) {
+            const mkFromFile = `${String(Number(mMatch[1])).padStart(2, "0")}/${mMatch[2]}`;
+            state.selectedMonth = mkFromFile;
+            document.getElementById("reportPeriod").value = `Tháng ${Number(mMatch[1])} năm ${mMatch[2]}`;
+          }
+
+          saveState();
+          refreshAll();
+          alert(`Import thành công ${imported.length} phiếu!`);
+        } catch (err) {
+          alert("Lỗi đọc file Excel: " + err.message);
+        } finally {
+          e.target.value = "";
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    // ============================================================================
+    // 8. CHI TIẾT TỪNG XE, BÁO CÁO THÁNG, DANH MỤC & CHECK HỒ SƠ
+    // ============================================================================
+    function renderVehicleDetail() {
+      const vehName = document.getElementById("selectVehicleDetail").value;
+      if (!vehName) return;
+      const mInfo = state.master.find(m => m.name === vehName) || { normLabel: "Chưa có ĐM" };
+      const calc = computeVehicleOdoRows(vehName);
+
+      document.getElementById("vehDetailName").textContent = vehName;
+      document.getElementById("vehDetailNorm").textContent = mInfo.normLabel || "Chưa có ĐM";
+      document.getElementById("vehDetailStartOdo").value = calc.startOdo;
+
+      const tbody = document.getElementById("vehDetailBody");
+      if (!calc.rows.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="px-4 py-6 text-center text-slate-400">Phương tiện này chưa có phiếu cấp nhiên liệu trong kỳ đang chọn.</td></tr>`;
+        document.getElementById("vehDetailFoot").innerHTML = "";
+        document.getElementById("vehPriceGroupBody").innerHTML = `<tr><td colspan="6" class="px-3 py-4 text-center text-slate-400">Không có dữ liệu</td></tr>`;
+        return;
+      }
+
+      let sumLit = 0, sumMoney = 0;
+      tbody.innerHTML = calc.rows.map(r => {
+        sumLit += r.doLit;
+        sumMoney += r.thanhTien;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2 text-center">${r.idx}</td>
+            <td class="px-3 py-2 font-mono">${escHtml(r.soHoaDon)}</td>
+            <td class="px-3 py-2">${escHtml(r.ngay)}</td>
+            <td class="px-3 py-2 num">${fmtNum(r.startOdo)}</td>
+            <td class="px-3 py-2 num bg-amber-50/60">
+              <input type="number" value="${r.endOdo}" onchange="updateRowEndOdo('${escAttr(vehName)}', '${r.id}', this.value)"
+                class="w-24 text-right border border-amber-300 rounded px-1.5 py-0.5 bg-white font-semibold" />
+            </td>
+            <td class="px-3 py-2 num font-semibold text-sky-700">${fmtNum(r.runOdo)}</td>
+            <td class="px-3 py-2 num font-semibold">${fmtNum(r.doLit)}</td>
+            <td class="px-3 py-2 num">${fmtNum(r.donGia)}</td>
+            <td class="px-3 py-2 num font-semibold">${fmtNum(r.thanhTien)}</td>
+          </tr>`;
+      }).join("");
+
+      document.getElementById("vehDetailFoot").innerHTML = `
+        <tr>
+          <td colspan="5" class="px-3 py-2.5 text-right uppercase">Cộng</td>
+          <td class="px-3 py-2.5 num text-sky-800">${fmtNum(calc.totalRun)}</td>
+          <td class="px-3 py-2.5 num text-sky-800">${fmtNum(sumLit)}</td>
+          <td class="px-3 py-2.5"></td>
+          <td class="px-3 py-2.5 num text-emerald-700">${fmtNum(sumMoney)}</td>
+        </tr>`;
+
+      const groups = getVehiclePriceLines(vehName);
+      document.getElementById("vehPriceGroupBody").innerHTML = groups.map((g, i) => `
+        <tr>
+          <td class="px-3 py-1.5 text-center">${i + 1}</td>
+          <td class="px-3 py-1.5">${escHtml(g.fuel)}</td>
+          <td class="px-3 py-1.5 text-center">Lít</td>
+          <td class="px-3 py-1.5 num">${fmtNum(g.soLuong)}</td>
+          <td class="px-3 py-1.5 num">${fmtNum(g.donGia)}</td>
+          <td class="px-3 py-1.5 num font-semibold">${fmtNum(g.thanhTien)}</td>
+        </tr>`).join("") + `
+        <tr class="bg-slate-100 font-bold">
+          <td colspan="3" class="px-3 py-2">Tổng cộng</td>
+          <td class="px-3 py-2 num">${fmtNum(sumLit)}</td>
+          <td class="px-3 py-2"></td>
+          <td class="px-3 py-2 num">${fmtNum(sumMoney)}</td>
+        </tr>`;
+    }
+
+    function updateVehicleStartOdo() {
+      const vehName = document.getElementById("selectVehicleDetail").value;
+      const bucket = ensureMonthBucket(vehName, state.selectedMonth);
+      bucket.startOdo = parseVnNumber(document.getElementById("vehDetailStartOdo").value);
+      saveState();
+      renderVehicleDetail();
+      renderMonthlyReport();
+    }
+
+    function updateRowEndOdo(vehName, recId, val) {
+      const rec = state.records.find(r => r.id === recId);
+      const mk = rec ? extractMonthKey(rec.ngay) : state.selectedMonth;
+      const bucket = ensureMonthBucket(vehName, mk);
+      bucket.endOverrides[recId] = parseVnNumber(val);
+      saveState();
+      renderVehicleDetail();
+      renderMonthlyReport();
+    }
+
+    function computeMonthlyRows(monthKey = state.selectedMonth) {
+      return getAllVehiclesOrdered().map((vehName, idx) => {
+        const m = state.master.find(x => x.name === vehName) || {
+          name: vehName, normLabel: "Chưa có ĐM", mode: "km", normVal: 15, idleNorm: 0, openStock: 0
+        };
+        const recs = getVehicleRecords(vehName, monthKey);
+        const priceLines = getVehiclePriceLines(vehName, monthKey);
+        const inLit = priceLines.reduce((s, x) => s + Number(x.soLuong || 0), 0);
+        const inMoney = priceLines.reduce((s, x) => s + Number(x.thanhTien || 0), 0);
+
+        const bucket = ensureMonthBucket(vehName, monthKey);
+        const odoCalc = computeVehicleOdoRows(vehName, monthKey);
+        const hasCustomEnd = Object.keys(bucket.endOverrides || {}).length > 0 && recs.length > 0;
+        const startMetric = Number(bucket.startOdo || 0);
+        const endMetric = hasCustomEnd ? odoCalc.endOdo : (bucket.endMetric !== undefined ? Number(bucket.endMetric) : startMetric);
+        const activeMetric = Math.max(0, endMetric - startMetric);
+        const idleHours = Number(bucket.idleHours || 0);
+        const openStock = Number(m.openStock || 0);
+        const closeStock = Number(bucket.closeStock !== undefined ? bucket.closeStock : openStock);
+        const actualUsed = openStock + inLit - closeStock;
+
+        let normUsed = 0;
+        if (m.mode === "km") normUsed = activeMetric * (Number(m.normVal || 0) / 100) + idleHours * Number(m.idleNorm || 0);
+        else if (m.mode === "hour") normUsed = activeMetric * Number(m.normVal || 0) + idleHours * Number(m.idleNorm || 0);
+
+        const diff = m.mode === "none" ? 0 : (actualUsed - normUsed);
+        return {
+          tt: idx + 1, name: vehName, master: m, openStock, inLit, inMoney, priceLines,
+          startMetric, endMetric, hasCustomEnd, activeMetric, idleHours, closeStock,
+          actualUsed, normUsed, diff, recs
+        };
+      });
+    }
+
+    function renderMonthlyReport() {
+      const rows = computeMonthlyRows();
+      let sumOpen = 0, sumInLit = 0, sumInMoney = 0, sumClose = 0, sumActual = 0, sumNorm = 0, sumDiff = 0;
+      const tbody = document.getElementById("monthlyReportBody");
+      const htmlParts = [];
+
+      rows.forEach(r => {
+        sumOpen += r.openStock; sumInLit += r.inLit; sumInMoney += r.inMoney;
+        sumClose += r.closeStock; sumActual += r.actualUsed; sumNorm += r.normUsed; sumDiff += r.diff;
+
+        const diffColor = r.diff > 0 ? "text-rose-600 font-bold" : (r.diff < 0 ? "text-emerald-700 font-semibold" : "text-slate-600");
+        const lines = r.priceLines.length > 0 ? r.priceLines : [{ id: null, fuel: "-", soLuong: 0, donGia: 0, thanhTien: 0, fromRecords: true }];
+        const firstLine = lines[0];
+
+        htmlParts.push(`
+          <tr class="hover:bg-sky-50/40">
+            <td class="px-2 py-1.5 text-center font-semibold" rowspan="${lines.length + 1}">${r.tt}</td>
+            <td class="px-2 py-1.5 font-semibold text-slate-800" rowspan="${lines.length + 1}">
+              <div>${escHtml(r.name)}</div>
+              <button type="button" onclick="addExtraPriceLine('${escAttr(r.name)}')" class="mt-1 inline-flex items-center gap-1 text-[11px] text-sky-700 hover:underline">
+                <i class="fa-solid fa-plus-circle"></i> Thêm dòng đơn giá
+              </button>
+            </td>
+            <td class="px-2 py-1.5 text-slate-600" rowspan="${lines.length + 1}">${escHtml(r.master.normLabel)}</td>
+            <td class="px-2 py-1.5 num" rowspan="${lines.length + 1}">
+              <input type="number" value="${r.openStock}" onchange="updateOpenStock('${escAttr(r.name)}', this.value)" class="w-16 text-right border border-slate-300 rounded px-1 py-0.5 bg-white" />
+            </td>
+            <td class="px-2 py-1.5 text-center">${escHtml(firstLine.fuel)}</td>
+            <td class="px-2 py-1.5 num font-medium text-sky-700">${renderPriceLineQtyCell(r.name, firstLine)}</td>
+            <td class="px-2 py-1.5 num">${renderPriceLinePriceCell(r.name, firstLine)}</td>
+            <td class="px-2 py-1.5 num font-medium">${fmtNum(firstLine.thanhTien)}</td>
+            <td class="px-2 py-1.5 num" rowspan="${lines.length + 1}">
+              <input type="number" value="${r.startMetric}" onchange="updateMonthlyMetric('${escAttr(r.name)}', 'start', this.value)" class="w-20 text-right border border-slate-300 rounded px-1 py-0.5 bg-white" />
+            </td>
+            <td class="px-2 py-1.5 num" rowspan="${lines.length + 1}">
+              <input type="number" value="${r.endMetric}" ${r.hasCustomEnd ? 'disabled title="Đang lấy từ chi tiết từng phiếu xe"' : ''}
+                onchange="updateMonthlyMetric('${escAttr(r.name)}', 'end', this.value)"
+                class="w-20 text-right border border-slate-300 rounded px-1 py-0.5 ${r.hasCustomEnd ? 'bg-slate-100 text-slate-500' : 'bg-white'}" />
+            </td>
+            <td class="px-2 py-1.5 num font-semibold" rowspan="${lines.length + 1}">${fmtNum(r.activeMetric)}</td>
+            <td class="px-2 py-1.5 num" rowspan="${lines.length + 1}">
+              <input type="number" step="0.5" value="${r.idleHours}" onchange="updateMonthlyMetric('${escAttr(r.name)}', 'idle', this.value)" class="w-14 text-right border border-slate-300 rounded px-1 py-0.5 bg-white" />
+            </td>
+            <td class="px-2 py-1.5 num" rowspan="${lines.length + 1}">
+              <input type="number" value="${r.closeStock}" onchange="updateCloseStock('${escAttr(r.name)}', this.value)" class="w-16 text-right border border-slate-300 rounded px-1 py-0.5 bg-white" />
+            </td>
+            <td class="px-2 py-1.5 num font-semibold" rowspan="${lines.length + 1}">${fmtDec(r.actualUsed, 1)}</td>
+            <td class="px-2 py-1.5 num" rowspan="${lines.length + 1}">${r.master.mode === "none" ? "-" : fmtDec(r.normUsed, 1)}</td>
+            <td class="px-2 py-1.5 num ${diffColor}" rowspan="${lines.length + 1}">${r.master.mode === "none" ? "-" : fmtDec(r.diff, 1)}</td>
+          </tr>`);
+
+        for (let i = 1; i < lines.length; i++) {
+          const ln = lines[i];
+          htmlParts.push(`
+            <tr class="hover:bg-sky-50/40 bg-slate-50/40">
+              <td class="px-2 py-1 text-center">${escHtml(ln.fuel)}</td>
+              <td class="px-2 py-1 num font-medium text-sky-700">${renderPriceLineQtyCell(r.name, ln)}</td>
+              <td class="px-2 py-1 num">${renderPriceLinePriceCell(r.name, ln)}</td>
+              <td class="px-2 py-1 num font-medium">${fmtNum(ln.thanhTien)}</td>
+            </tr>`);
+        }
+
+        htmlParts.push(`
+          <tr class="bg-sky-50/80 font-bold text-slate-800 border-b-2 border-slate-300">
+            <td class="px-2 py-1.5 text-center">Cộng:</td>
+            <td class="px-2 py-1.5 num text-sky-800">${fmtNum(r.inLit)}</td>
+            <td class="px-2 py-1.5 text-center text-slate-400">-</td>
+            <td class="px-2 py-1.5 num text-emerald-700">${fmtNum(r.inMoney)}</td>
+          </tr>`);
+      });
+
+      tbody.innerHTML = htmlParts.join("");
+      document.getElementById("monthlyReportFoot").innerHTML = `
+        <tr>
+          <td colspan="3" class="px-2 py-2 uppercase">Tổng cộng</td>
+          <td class="px-2 py-2 num">${fmtNum(sumOpen)}</td>
+          <td class="px-2 py-2 text-center">Do</td>
+          <td class="px-2 py-2 num text-sky-800">${fmtNum(sumInLit)}</td>
+          <td class="px-2 py-2"></td>
+          <td class="px-2 py-2 num text-emerald-700">${fmtNum(sumInMoney)}</td>
+          <td colspan="4"></td>
+          <td class="px-2 py-2 num">${fmtNum(sumClose)}</td>
+          <td class="px-2 py-2 num">${fmtDec(sumActual, 1)}</td>
+          <td class="px-2 py-2 num">${fmtDec(sumNorm, 1)}</td>
+          <td class="px-2 py-2 num">${fmtDec(sumDiff, 1)}</td>
+        </tr>`;
+
+      updateKPIs();
+
+      const priceMap = new Map();
+      rows.forEach(r => r.priceLines.forEach(ln => {
+        if (!ln.soLuong && !ln.donGia) return;
+        const p = Number(ln.donGia || 0);
+        if (!priceMap.has(p)) priceMap.set(p, { donGia: p, soLuong: 0, thanhTien: 0 });
+        const item = priceMap.get(p);
+        item.soLuong += Number(ln.soLuong || 0);
+        item.thanhTien += Number(ln.thanhTien || 0);
+      }));
+
+      const priceList = Array.from(priceMap.values()).sort((a, b) => b.donGia - a.donGia);
+      const pSumLit = priceList.reduce((s, x) => s + x.soLuong, 0);
+      const pSumMoney = priceList.reduce((s, x) => s + x.thanhTien, 0);
+
+      document.getElementById("monthlyPriceSummaryBody").innerHTML = priceList.map((x, i) => `
+        <tr>
+          <td class="px-3 py-1.5 text-center">${i + 1}</td>
+          <td class="px-3 py-1.5">Do</td>
+          <td class="px-3 py-1.5 num">${fmtNum(x.soLuong)}</td>
+          <td class="px-3 py-1.5 num">${fmtNum(x.donGia)}</td>
+          <td class="px-3 py-1.5 num font-semibold">${fmtNum(x.thanhTien)}</td>
+        </tr>`).join("") + `
+        <tr class="bg-slate-100 font-bold">
+          <td colspan="2" class="px-3 py-2">Tổng cộng</td>
+          <td class="px-3 py-2 num">${fmtNum(pSumLit)}</td>
+          <td class="px-3 py-2"></td>
+          <td class="px-3 py-2 num text-emerald-700">${fmtNum(pSumMoney)}</td>
+        </tr>`;
+    }
+
+    function renderPriceLineQtyCell(vehName, ln) {
+      if (ln.fromRecords) return `<span>${fmtNum(ln.soLuong)}</span>`;
+      return `<input type="number" value="${ln.soLuong}" onchange="updateExtraPriceLine('${escAttr(vehName)}', '${ln.id}', 'soLuong', this.value)" class="w-16 text-right border border-sky-300 rounded px-1 py-0.5 bg-white font-semibold" />`;
+    }
+
+    function renderPriceLinePriceCell(vehName, ln) {
+      if (ln.fromRecords) return `<span>${fmtNum(ln.donGia)}</span>`;
+      return `
+        <div class="inline-flex items-center gap-1 justify-end">
+          <input type="number" value="${ln.donGia}" onchange="updateExtraPriceLine('${escAttr(vehName)}', '${ln.id}', 'donGia', this.value)" class="w-20 text-right border border-sky-300 rounded px-1 py-0.5 bg-white font-semibold" />
+          <button type="button" onclick="removeExtraPriceLine('${escAttr(vehName)}', '${ln.id}')" title="Xóa dòng đơn giá" class="text-rose-500 hover:text-rose-700"><i class="fa-solid fa-xmark"></i></button>
+        </div>`;
+    }
+
+    function addExtraPriceLine(vehName) {
+      if (!state.monthlyExtraPrices[vehName]) state.monthlyExtraPrices[vehName] = [];
+      state.monthlyExtraPrices[vehName].push({
+        id: "ext_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+        month: state.selectedMonth === "ALL" ? "11/2026" : state.selectedMonth,
+        fuel: "Do", soLuong: 0, donGia: 27060
+      });
+      saveState();
+      renderMonthlyReport();
+      if (document.getElementById("selectVehicleDetail").value === vehName) renderVehicleDetail();
+    }
+
+    function updateExtraPriceLine(vehName, lineId, field, val) {
+      const item = (state.monthlyExtraPrices[vehName] || []).find(x => x.id === lineId);
+      if (item) {
+        item[field] = parseVnNumber(val);
+        saveState();
+        renderMonthlyReport();
+        if (document.getElementById("selectVehicleDetail").value === vehName) renderVehicleDetail();
+      }
+    }
+
+    function removeExtraPriceLine(vehName, lineId) {
+      state.monthlyExtraPrices[vehName] = (state.monthlyExtraPrices[vehName] || []).filter(x => x.id !== lineId);
+      saveState();
+      renderMonthlyReport();
+      if (document.getElementById("selectVehicleDetail").value === vehName) renderVehicleDetail();
+    }
+
+    function updateOpenStock(vehName, val) {
+      const m = state.master.find(x => x.name === vehName);
+      if (m) m.openStock = parseVnNumber(val);
+      saveState();
+      renderMonthlyReport();
+      renderMasterTable();
+    }
+
+    function updateCloseStock(vehName, val) {
+      const bucket = ensureMonthBucket(vehName, state.selectedMonth);
+      bucket.closeStock = parseVnNumber(val);
+      saveState();
+      renderMonthlyReport();
+    }
+
+    function updateMonthlyMetric(vehName, field, val) {
+      const bucket = ensureMonthBucket(vehName, state.selectedMonth);
+      const num = parseVnNumber(val);
+      if (field === "start") bucket.startOdo = num;
+      if (field === "end") bucket.endMetric = num;
+      if (field === "idle") bucket.idleHours = num;
+      saveState();
+      renderMonthlyReport();
+      if (document.getElementById("selectVehicleDetail").value === vehName) renderVehicleDetail();
+    }
+
+    function renderMasterTable() {
+      document.getElementById("masterBody").innerHTML = state.master.map((m, i) => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-2 text-center">${i + 1}</td>
+          <td class="px-3 py-2 font-medium">${escHtml(m.name)}</td>
+          <td class="px-3 py-2"><input type="text" value="${escAttr(m.normLabel)}" onchange="updateMasterField(${i}, 'normLabel', this.value)" class="border border-slate-300 rounded px-2 py-1 text-xs w-44" /></td>
+          <td class="px-3 py-2">
+            <select onchange="updateMasterField(${i}, 'mode', this.value)" class="border border-slate-300 rounded px-2 py-1 text-xs">
+              <option value="km" ${m.mode === "km" ? "selected" : ""}>Km (lít/100km)</option>
+              <option value="hour" ${m.mode === "hour" ? "selected" : ""}>Giờ (lít/giờ)</option>
+              <option value="none" ${m.mode === "none" ? "selected" : ""}>Chưa có ĐM</option>
+            </select>
+          </td>
+          <td class="px-3 py-2 num"><input type="number" step="0.5" value="${m.normVal}" onchange="updateMasterField(${i}, 'normVal', Number(this.value))" class="border border-slate-300 rounded px-2 py-1 text-xs w-20 text-right" /></td>
+          <td class="px-3 py-2 num"><input type="number" step="0.5" value="${m.idleNorm || 0}" onchange="updateMasterField(${i}, 'idleNorm', Number(this.value))" class="border border-slate-300 rounded px-2 py-1 text-xs w-20 text-right" /></td>
+          <td class="px-3 py-2 num"><input type="number" value="${m.openStock || 0}" onchange="updateMasterField(${i}, 'openStock', Number(this.value))" class="border border-slate-300 rounded px-2 py-1 text-xs w-20 text-right" /></td>
+        </tr>`).join("");
+    }
+
+    function updateMasterField(idx, key, val) {
+      state.master[idx][key] = val;
+      saveState();
+      renderMonthlyReport();
+      renderVehicleDetail();
+    }
+
+    // ============================================================================
+    // 9. CHECK HỒ SƠ THANH TOÁN
+    // ============================================================================
+    const STATIC_DOSSIER_KEYS = ["report", "summary", "logbook"];
+
+    function getDossierEntry(vehName) {
+      if (!state.dossierCheck) state.dossierCheck = {};
+      if (!state.dossierCheck[vehName]) {
+        state.dossierCheck[vehName] = { report: false, invoice: false, checkedInvoices: {}, summary: false, logbook: false, note: "" };
+      }
+      if (!state.dossierCheck[vehName].checkedInvoices) state.dossierCheck[vehName].checkedInvoices = {};
+      return state.dossierCheck[vehName];
+    }
+
+    function syncInvoiceOverallFlag(vehName) {
+      const entry = getDossierEntry(vehName);
+      const recs = getVehicleRecords(vehName);
+      entry.invoice = recs.length ? recs.every(r => Boolean(entry.checkedInvoices[r.id])) : false;
+    }
+
+    function toggleSingleInvoiceCheck(vehName, recId) {
+      const entry = getDossierEntry(vehName);
+      entry.checkedInvoices[recId] = !Boolean(entry.checkedInvoices[recId]);
+      syncInvoiceOverallFlag(vehName);
+      saveState();
+      renderDossierChecklist();
+    }
+
+    function toggleAllInvoicesOfVehicle(vehName) {
+      const entry = getDossierEntry(vehName);
+      const recs = getVehicleRecords(vehName);
+      if (!recs.length) {
+        entry.invoice = !Boolean(entry.invoice);
+      } else {
+        const nextVal = !recs.every(r => Boolean(entry.checkedInvoices[r.id]));
+        recs.forEach(r => { entry.checkedInvoices[r.id] = nextVal; });
+        entry.invoice = nextVal;
+      }
+      saveState();
+      renderDossierChecklist();
+    }
+
+    function toggleAllInvoicesGlobal() {
+      const vehicles = getAllVehiclesOrdered();
+      const allRecs = getMonthFilteredRecords();
+      if (!allRecs.length) return;
+      const nextVal = !allRecs.every(r => Boolean(getDossierEntry(resolveCanonicalVehicleName(r.bks)).checkedInvoices[r.id]));
+      vehicles.forEach(v => {
+        const entry = getDossierEntry(v);
+        const recs = getVehicleRecords(v);
+        recs.forEach(r => { entry.checkedInvoices[r.id] = nextVal; });
+        entry.invoice = recs.length > 0 ? nextVal : false;
+      });
+      saveState();
+      renderDossierChecklist();
+    }
+
+    function toggleDossierField(vehName, field) {
+      const entry = getDossierEntry(vehName);
+      entry[field] = !entry[field];
+      saveState();
+      renderDossierChecklist();
+    }
+
+    function toggleRowAllDossier(vehName) {
+      const entry = getDossierEntry(vehName);
+      const recs = getVehicleRecords(vehName);
+      const allStatic = STATIC_DOSSIER_KEYS.every(k => Boolean(entry[k]));
+      const allInv = recs.length === 0 || recs.every(r => Boolean(entry.checkedInvoices[r.id]));
+      const nextVal = !(allStatic && allInv);
+      STATIC_DOSSIER_KEYS.forEach(k => entry[k] = nextVal);
+      recs.forEach(r => entry.checkedInvoices[r.id] = nextVal);
+      entry.invoice = nextVal;
+      saveState();
+      renderDossierChecklist();
+    }
+
+    function toggleColumnDossier(field) {
+      const vehicles = getAllVehiclesOrdered();
+      if (!vehicles.length) return;
+      const nextVal = !vehicles.every(v => Boolean(getDossierEntry(v)[field]));
+      vehicles.forEach(v => { getDossierEntry(v)[field] = nextVal; });
+      saveState();
+      renderDossierChecklist();
+    }
+
+    function setAllDossierChecks(val) {
+      getAllVehiclesOrdered().forEach(v => {
+        const entry = getDossierEntry(v);
+        const recs = getVehicleRecords(v);
+        STATIC_DOSSIER_KEYS.forEach(k => entry[k] = Boolean(val));
+        recs.forEach(r => entry.checkedInvoices[r.id] = Boolean(val));
+        entry.invoice = Boolean(val);
+      });
+      saveState();
+      renderDossierChecklist();
+    }
+
+    function updateDossierNote(vehName, noteVal) {
+      getDossierEntry(vehName).note = noteVal;
+      saveState();
+    }
+
+    function renderDossierChecklist() {
+      const allVehicles = getAllVehiclesOrdered();
+      const q = (document.getElementById("searchDossier")?.value || "").trim().toLowerCase();
+      const statusFilter = document.getElementById("filterDossierStatus")?.value || "all";
+
+      let totalChecked = 0, totalPossible = 0, completeVehCount = 0;
+      const colCounts = { report: 0, summary: 0, logbook: 0 };
+      let totalInvChecked = 0, totalInvCount = 0;
+
+      allVehicles.forEach(v => {
+        const entry = getDossierEntry(v);
+        const recs = getVehicleRecords(v);
+        STATIC_DOSSIER_KEYS.forEach(k => {
+          totalPossible++;
+          if (entry[k]) { totalChecked++; colCounts[k]++; }
+        });
+        recs.forEach(r => {
+          totalPossible++; totalInvCount++;
+          if (entry.checkedInvoices[r.id]) { totalChecked++; totalInvChecked++; }
+        });
+        const staticOk = STATIC_DOSSIER_KEYS.every(k => Boolean(entry[k]));
+        const invOk = recs.length === 0 || recs.every(r => Boolean(entry.checkedInvoices[r.id]));
+        if (staticOk && invOk) completeVehCount++;
+      });
+
+      const pct = totalPossible > 0 ? Math.round((totalChecked / totalPossible) * 100) : 0;
+      const badgeEl = document.getElementById("dossierTabBadge");
+      if (badgeEl) {
+        badgeEl.textContent = `${pct}%`;
+        badgeEl.className = pct === 100
+          ? "ml-1 px-2 py-0.5 text-[11px] rounded-full bg-emerald-100 text-emerald-800 font-bold"
+          : "ml-1 px-2 py-0.5 text-[11px] rounded-full bg-sky-100 text-sky-800 font-bold";
+      }
+      if (document.getElementById("dossierProgressText")) document.getElementById("dossierProgressText").textContent = `${totalChecked} / ${totalPossible} mục (${pct}%)`;
+      if (document.getElementById("dossierProgressBar")) document.getElementById("dossierProgressBar").style.width = `${pct}%`;
+      if (document.getElementById("dossierCompleteVehicles")) document.getElementById("dossierCompleteVehicles").textContent = `${completeVehCount}/${allVehicles.length}`;
+      if (document.getElementById("dossierIncompleteVehicles")) document.getElementById("dossierIncompleteVehicles").textContent = `${Math.max(0, allVehicles.length - completeVehCount)}/${allVehicles.length}`;
+      if (document.getElementById("statDossierReport")) document.getElementById("statDossierReport").textContent = `${colCounts.report}/${allVehicles.length}`;
+      if (document.getElementById("statDossierInvoice")) document.getElementById("statDossierInvoice").textContent = `${totalInvChecked}/${totalInvCount} HĐ`;
+      if (document.getElementById("statDossierSummary")) document.getElementById("statDossierSummary").textContent = `${colCounts.summary}/${allVehicles.length}`;
+      if (document.getElementById("statDossierLogbook")) document.getElementById("statDossierLogbook").textContent = `${colCounts.logbook}/${allVehicles.length}`;
+
+      const tbody = document.getElementById("dossierTableBody");
+      if (!tbody) return;
+
+      const filtered = allVehicles.filter(v => {
+        const entry = getDossierEntry(v);
+        const recs = getVehicleRecords(v);
+        const staticDone = STATIC_DOSSIER_KEYS.filter(k => Boolean(entry[k])).length;
+        const invDone = recs.filter(r => Boolean(entry.checkedInvoices[r.id])).length;
+        const isFull = staticDone === STATIC_DOSSIER_KEYS.length && invDone === recs.length;
+        const matchInvText = recs.some(r => String(r.soHoaDon || "").toLowerCase().includes(q) || String(r.ngay || "").toLowerCase().includes(q));
+        const matchQ = !q || v.toLowerCase().includes(q) || String(entry.note || "").toLowerCase().includes(q) || matchInvText;
+        if (!matchQ) return false;
+        if (statusFilter === "active_only") return recs.length > 0;
+        if (statusFilter === "complete") return isFull;
+        if (statusFilter === "incomplete") return !isFull;
+        return true;
+      });
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="px-4 py-8 text-center text-slate-400">Không có phương tiện phù hợp bộ lọc</td></tr>`;
+        return;
+      }
+
+      const renderCheckBtn = (vehName, field, label) => {
+        const checked = Boolean(getDossierEntry(vehName)[field]);
+        return `
+          <button type="button" onclick="toggleDossierField('${escAttr(vehName)}', '${field}')" title="${escHtml(label)}"
+            class="inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border text-xs font-bold transition ${checked ? "bg-emerald-600 border-emerald-600 text-white" : "bg-white border-slate-300 text-slate-400 hover:border-sky-400"}">
+            <i class="fa-solid ${checked ? "fa-check" : "fa-minus"}"></i>
+            <span>${checked ? "Đạt" : "Chưa"}</span>
+          </button>`;
+      };
+
+      tbody.innerHTML = filtered.map((vehName, idx) => {
+        const entry = getDossierEntry(vehName);
+        const recs = getVehicleRecords(vehName);
+        const staticDone = STATIC_DOSSIER_KEYS.filter(k => Boolean(entry[k])).length;
+        const invDone = recs.filter(r => Boolean(entry.checkedInvoices[r.id])).length;
+        const doneSteps = staticDone + invDone;
+        const totalSteps = STATIC_DOSSIER_KEYS.length + recs.length;
+        const isFull = doneSteps === totalSteps;
+
+        let invoicesHtml = `<span class="text-xs italic text-slate-400">Không có hóa đơn trong kỳ</span>`;
+        if (recs.length) {
+          const allInvChecked = invDone === recs.length;
+          const chips = recs.map(r => {
+            const ck = Boolean(entry.checkedInvoices[r.id]);
+            return `
+              <button type="button" onclick="toggleSingleInvoiceCheck('${escAttr(vehName)}', '${r.id}')"
+                class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-[11px] font-semibold transition ${ck ? "bg-emerald-600 border-emerald-600 text-white" : "bg-white border-slate-300 text-slate-700 hover:border-sky-400"}">
+                <i class="fa-regular ${ck ? "fa-square-check" : "fa-square"} text-xs"></i>
+                <span class="font-mono font-bold">#${escHtml(r.soHoaDon)}</span>
+                <span class="${ck ? "text-emerald-100" : "text-slate-400"}">(${escHtml(r.ngay.slice(0, 5))} • ${fmtNum(r.doLit)}L)</span>
+              </button>`;
+          }).join("");
+
+          invoicesHtml = `
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="text-[11px] font-bold ${allInvChecked ? "text-emerald-700" : "text-slate-600"}">Đã tick ${invDone}/${recs.length} hóa đơn</span>
+              <button type="button" onclick="toggleAllInvoicesOfVehicle('${escAttr(vehName)}')"
+                class="text-[11px] font-bold px-2 py-0.5 rounded border ${allInvChecked ? "bg-slate-100 border-slate-300 text-slate-600" : "bg-sky-50 border-sky-200 text-sky-700"}">
+                ${allInvChecked ? "Bỏ tick HĐ" : "Tick hết HĐ"}
+              </button>
+            </div>
+            <div class="flex flex-wrap gap-1.5">${chips}</div>`;
+        }
+
+        return `
+          <tr class="hover:bg-sky-50/40 ${isFull ? "bg-emerald-50/40" : ""} align-top">
+            <td class="px-3 py-2.5 text-center text-slate-500">${idx + 1}</td>
+            <td class="px-3 py-2.5">
+              <div class="font-semibold text-slate-800">${escHtml(vehName)}</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">${recs.length} hóa đơn trong kỳ</div>
+            </td>
+            <td class="px-3 py-2.5 text-center">${renderCheckBtn(vehName, "report", "Báo cáo thanh toán nhiên liệu")}</td>
+            <td class="px-3 py-2.5">${invoicesHtml}</td>
+            <td class="px-3 py-2.5 text-center">${renderCheckBtn(vehName, "summary", "Tổng hợp thanh toán")}</td>
+            <td class="px-3 py-2.5 text-center">${renderCheckBtn(vehName, "logbook", "Nhật trình hoạt động từng xe")}</td>
+            <td class="px-3 py-2.5 text-center">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold ${isFull ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}">${doneSteps}/${totalSteps}</span>
+            </td>
+            <td class="px-3 py-2.5">
+              <input type="text" value="${escAttr(entry.note || "")}" onchange="updateDossierNote('${escAttr(vehName)}', this.value)"
+                placeholder="Ghi chú hồ sơ..." class="w-full border border-slate-200 rounded px-2 py-1 text-xs bg-white" />
+            </td>
+            <td class="px-3 py-2.5 text-center">
+              <button type="button" onclick="toggleRowAllDossier('${escAttr(vehName)}')"
+                class="px-2.5 py-1 rounded-lg text-xs font-bold border ${isFull ? "bg-slate-100 border-slate-300 text-slate-700" : "bg-sky-600 border-sky-600 text-white"}">
+                ${isFull ? "Bỏ đủ" : "Tick đủ"}
+              </button>
+            </td>
+          </tr>`;
+      }).join("");
+    }
+
+    function exportDossierChecklistExcel() {
+      const period = document.getElementById("reportPeriod").value || formatMonthLabel(state.selectedMonth);
+      const rows = [
+        ["BẢNG CHECK HỒ SƠ THANH TOÁN NHIÊN LIỆU - " + period.toUpperCase()],
+        ["TT", "Phương tiện / BKS", "Báo cáo TT nhiên liệu", "Hóa đơn (Đã tick / Tổng)", "Danh sách từng hóa đơn & trạng thái tick", "Tổng hợp thanh toán", "Nhật trình từng xe", "Tiến độ", "Ghi chú"]
+      ];
+
+      getAllVehiclesOrdered().forEach((v, idx) => {
+        const entry = getDossierEntry(v);
+        const recs = getVehicleRecords(v);
+        const invDone = recs.filter(r => Boolean(entry.checkedInvoices[r.id])).length;
+        const staticDone = STATIC_DOSSIER_KEYS.filter(k => Boolean(entry[k])).length;
+        const invDetailStr = recs.length
+          ? recs.map(r => `#${r.soHoaDon} (${r.ngay}, ${r.doLit}L): ${entry.checkedInvoices[r.id] ? "Đã tick" : "Chưa"}`).join("; ")
+          : "Không có hóa đơn";
+
+        rows.push([
+          idx + 1, v,
+          entry.report ? "Đạt" : "Chưa",
+          recs.length ? `${invDone}/${recs.length}` : "0/0",
+          invDetailStr,
+          entry.summary ? "Đạt" : "Chưa",
+          entry.logbook ? "Đạt" : "Chưa",
+          `${staticDone + invDone}/${STATIC_DOSSIER_KEYS.length + recs.length}`,
+          entry.note || ""
+        ]);
+      });
+
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws["!cols"] = [{ wch: 6 }, { wch: 36 }, { wch: 18 }, { wch: 18 }, { wch: 52 }, { wch: 18 }, { wch: 18 }, { wch: 12 }, { wch: 28 }];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Check_Ho_So");
+      XLSX.writeFile(wb, `Check_Ho_So_Thanh_Toan_${period.replace(/\s+/g, "_")}.xlsx`);
+    }
+
+    // ============================================================================
+    // 10. XUẤT EXCEL ĐỊNH DẠNG CHUẨN
+    // ============================================================================
+    const TNR = "Times New Roman";
+    const B_THIN = { style: "thin", color: { rgb: "000000" } };
+    const B_HAIR = { style: "hair", color: { rgb: "000000" } };
+
+    function makeBorder(top, bottom, left, right) {
+      const b = {};
+      if (top) b.top = top;
+      if (bottom) b.bottom = bottom;
+      if (left) b.left = left;
+      if (right) b.right = right;
+      return b;
+    }
+
+    function makeStyle({ size = 11, bold = false, italic = false, h = "left", v = "center", wrap = false, numFmt = "General", border = null }) {
+      const s = {
+        font: { name: TNR, sz: size, bold, italic, color: { rgb: "000000" } },
+        alignment: { horizontal: h, vertical: v, wrapText: wrap },
+        numFmt
+      };
+      if (border) s.border = border;
+      return s;
+    }
+
+    function setCell(ws, r, c, val, styleObj, forceString = false) {
+      const addr = XLSX.utils.encode_cell({ r, c });
+      if (val && typeof val === "object" && val.f) ws[addr] = { t: "n", f: val.f, s: styleObj };
+      else if (typeof val === "number" && !forceString) ws[addr] = { t: "n", v: val, s: styleObj };
+      else ws[addr] = { t: "s", v: val === undefined || val === null ? "" : String(val), s: styleObj };
+    }
+
+    function applyBoxStyle(ws, r1, c1, r2, c2, styleObj) {
+      for (let r = r1; r <= r2; r++) {
+        for (let c = c1; c <= c2; c++) {
+          const addr = XLSX.utils.encode_cell({ r, c });
+          if (!ws[addr]) ws[addr] = { t: "s", v: "", s: styleObj };
+          else ws[addr].s = styleObj;
+        }
+      }
+    }
+
+    function buildVehicleSheetStyled(vehName, periodStr) {
+      const mInfo = state.master.find(m => m.name === vehName) || { normLabel: "15 lít/100 km" };
+      const calc = computeVehicleOdoRows(vehName);
+      const ws = {}, merges = [];
+
+      const titleStyle = makeStyle({ size: 12, bold: true, h: "center", v: "center" });
+      const metaLabelStyle = makeStyle({ size: 12, bold: true, h: "left", v: "center" });
+      const metaValStyle = makeStyle({ size: 12, bold: true, h: "left", v: "center", wrap: true });
+      const hdrStyle = makeStyle({ size: 10, bold: true, h: "center", v: "center", wrap: true, border: makeBorder(B_THIN, B_THIN, B_THIN, B_THIN) });
+
+      setCell(ws, 0, 0, `TỔNG HỢP KM/GIỜ XE CHẠY, TIÊU HAO NHIÊN LIỆU ${periodStr.toUpperCase()}`, titleStyle);
+      merges.push({ s: { r: 0, c: 0 }, e: { r: 0, c: 10 } });
+      setCell(ws, 1, 0, "Phương tiện:", metaLabelStyle);
+      setCell(ws, 1, 3, vehName, metaValStyle);
+      merges.push({ s: { r: 1, c: 3 }, e: { r: 1, c: 9 } });
+      setCell(ws, 2, 0, "Loại nhiên liệu:", metaLabelStyle);
+      setCell(ws, 2, 3, "Dầu Do", metaValStyle);
+      setCell(ws, 3, 0, "Định mức nhiên liệu:", metaLabelStyle);
+      setCell(ws, 3, 3, mInfo.normLabel, metaValStyle);
+
+      setCell(ws, 5, 0, "STT", hdrStyle);
+      setCell(ws, 5, 1, "Chứng từ", hdrStyle);
+      setCell(ws, 5, 3, "Km đầu", hdrStyle);
+      setCell(ws, 5, 4, "Km cuối", hdrStyle);
+      setCell(ws, 5, 5, "Số km chạy trong tháng", hdrStyle);
+      setCell(ws, 5, 6, "Do (lit) NB", hdrStyle);
+      setCell(ws, 5, 7, "Do (lít) trên đường", hdrStyle);
+      setCell(ws, 5, 8, "Nhiên liệu hoạt động không tải\n(lít)", hdrStyle);
+      setCell(ws, 5, 9, "Đơn giá\n(đã gồm VAT)", hdrStyle);
+      setCell(ws, 5, 10, "Thành tiền", hdrStyle);
+      setCell(ws, 6, 1, "Số phiếu", hdrStyle);
+      setCell(ws, 6, 2, "Ngày tháng", hdrStyle);
+
+      merges.push({ s: { r: 5, c: 0 }, e: { r: 6, c: 0 } });
+      merges.push({ s: { r: 5, c: 1 }, e: { r: 5, c: 2 } });
+      for (let c = 3; c <= 10; c++) merges.push({ s: { r: 5, c }, e: { r: 6, c } });
+      applyBoxStyle(ws, 5, 6, 5, 10, hdrStyle);
+      applyBoxStyle(ws, 6, 0, 6, 10, hdrStyle);
+
+      const startR0 = 7, totalRows = calc.rows.length;
+      calc.rows.forEach((r, idx) => {
+        const r0 = startR0 + idx, exR = r0 + 1;
+        const bRow = makeBorder(idx === 0 ? B_THIN : B_HAIR, idx === totalRows - 1 ? B_THIN : B_HAIR, B_THIN, B_THIN);
+        setCell(ws, r0, 0, idx + 1, makeStyle({ size: 11, h: "center", border: bRow }));
+        setCell(ws, r0, 1, r.soHoaDon, makeStyle({ size: 11, h: "center", numFmt: "@", border: bRow }), true);
+        setCell(ws, r0, 2, r.ngay, makeStyle({ size: 11, h: "center", border: bRow }));
+        setCell(ws, r0, 3, r.startOdo, makeStyle({ size: 11, h: "right", numFmt: "#,##0", border: bRow }));
+        setCell(ws, r0, 4, r.endOdo, makeStyle({ size: 11, h: "right", numFmt: "#,##0", border: bRow }));
+        setCell(ws, r0, 5, { f: `E${exR}-D${exR}` }, makeStyle({ size: 11, h: "right", numFmt: "#,##0", border: bRow }));
+        setCell(ws, r0, 6, r.doLit, makeStyle({ size: 11, h: "right", numFmt: "#,##0", border: bRow }));
+        setCell(ws, r0, 7, "", makeStyle({ size: 11, h: "right", numFmt: "#,##0", border: bRow }));
+        setCell(ws, r0, 8, "", makeStyle({ size: 11, h: "right", numFmt: "#,##0", border: bRow }));
+        setCell(ws, r0, 9, r.donGia, makeStyle({ size: 11, h: "center", numFmt: "#,##0", border: bRow }));
+        setCell(ws, r0, 10, { f: `G${exR}*J${exR}` }, makeStyle({ size: 11, h: "right", numFmt: "#,##0", border: bRow }));
+      });
+
+      const sumR0 = startR0 + Math.max(totalRows, 1);
+      const sumStyle = makeStyle({ size: 11, bold: true, h: "center", v: "center", numFmt: "#,##0", border: makeBorder(B_THIN, B_THIN, B_THIN, B_THIN) });
+      const sumNumStyle = makeStyle({ size: 11, bold: true, h: "right", v: "center", numFmt: "#,##0", border: makeBorder(B_THIN, B_THIN, B_THIN, B_THIN) });
+      applyBoxStyle(ws, sumR0, 0, sumR0, 10, sumStyle);
+      setCell(ws, sumR0, 1, "Cộng", sumStyle);
+      merges.push({ s: { r: sumR0, c: 1 }, e: { r: sumR0, c: 4 } });
+
+      if (totalRows > 0) {
+        const exStart = startR0 + 1, exEnd = startR0 + totalRows;
+        setCell(ws, sumR0, 5, { f: `SUM(F${exStart}:F${exEnd})` }, sumNumStyle);
+        setCell(ws, sumR0, 6, { f: `SUM(G${exStart}:G${exEnd})` }, sumNumStyle);
+        setCell(ws, sumR0, 10, { f: `SUM(K${exStart}:K${exEnd})` }, sumNumStyle);
+      }
+
+      const grpHdrR0 = sumR0 + 2;
+      const grpHdrStyle = makeStyle({ size: 11, bold: true, h: "center", v: "center", border: makeBorder(B_THIN, B_THIN, B_THIN, B_THIN) });
+      ["TT", "Nhiên liệu", "ĐVT", "Số lượng", "Đơn giá", "Thành tiền"].forEach((txt, c) => setCell(ws, grpHdrR0, c, txt, grpHdrStyle));
+
+      const groups = getVehiclePriceLines(vehName);
+      const grpStartR0 = grpHdrR0 + 1;
+      groups.forEach((g, idx) => {
+        const r0 = grpStartR0 + idx, exR = r0 + 1;
+        const bG = makeBorder(idx === 0 ? B_THIN : B_HAIR, idx === groups.length - 1 ? B_THIN : B_HAIR, B_THIN, B_THIN);
+        setCell(ws, r0, 0, idx + 1, makeStyle({ size: 11, h: "center", border: bG }));
+        setCell(ws, r0, 1, g.fuel || "Do", makeStyle({ size: 11, h: "center", border: bG }));
+        setCell(ws, r0, 2, "Lít", makeStyle({ size: 11, h: "center", border: bG }));
+        if (g.fromRecords && totalRows > 0) {
+          setCell(ws, r0, 3, { f: `SUMIF($J$${startR0 + 1}:$J$${startR0 + totalRows},E${exR},$G$${startR0 + 1}:$G$${startR0 + totalRows})` }, makeStyle({ size: 11, h: "right", numFmt: "#,##0", border: bG }));
+        } else {
+          setCell(ws, r0, 3, g.soLuong, makeStyle({ size: 11, h: "right", numFmt: "#,##0", border: bG }));
+        }
+        setCell(ws, r0, 4, g.donGia, makeStyle({ size: 11, h: "center", numFmt: "#,##0", border: bG }));
+        setCell(ws, r0, 5, { f: `D${exR}*E${exR}` }, makeStyle({ size: 11, h: "right", numFmt: "#,##0", border: bG }));
+      });
+
+      const grpTotR0 = grpStartR0 + Math.max(groups.length, 1);
+      applyBoxStyle(ws, grpTotR0, 0, grpTotR0, 5, sumStyle);
+      setCell(ws, grpTotR0, 0, "Tổng cộng", sumStyle);
+      merges.push({ s: { r: grpTotR0, c: 0 }, e: { r: grpTotR0, c: 2 } });
+      if (groups.length > 0) {
+        setCell(ws, grpTotR0, 3, { f: `SUM(D${grpStartR0 + 1}:D${grpStartR0 + groups.length})` }, sumNumStyle);
+        setCell(ws, grpTotR0, 5, { f: `SUM(F${grpStartR0 + 1}:F${grpStartR0 + groups.length})` }, sumNumStyle);
+      }
+
+      const signTitleR0 = grpTotR0 + 2, signNameR0 = signTitleR0 + 5;
+      const signStyle = makeStyle({ size: 11, bold: true, h: "center", v: "center" });
+      setCell(ws, signTitleR0, 0, "THỦ TRƯỞNG ĐƠN VỊ", signStyle); merges.push({ s: { r: signTitleR0, c: 0 }, e: { r: signTitleR0, c: 2 } });
+      setCell(ws, signTitleR0, 3, "ĐỘI THIẾT BỊ THÔNG TIN DẪN ĐƯỜNG", signStyle); merges.push({ s: { r: signTitleR0, c: 3 }, e: { r: signTitleR0, c: 7 } });
+      setCell(ws, signTitleR0, 9, "NGƯỜI LẬP", signStyle); merges.push({ s: { r: signTitleR0, c: 9 }, e: { r: signTitleR0, c: 10 } });
+      setCell(ws, signNameR0, 0, "Nguyễn Văn Thuận", signStyle); merges.push({ s: { r: signNameR0, c: 0 }, e: { r: signNameR0, c: 2 } });
+      setCell(ws, signNameR0, 9, "Nguyễn Anh Tú", signStyle); merges.push({ s: { r: signNameR0, c: 9 }, e: { r: signNameR0, c: 10 } });
+
+      ws["!ref"] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: signNameR0 + 1, c: 10 } });
+      ws["!merges"] = merges;
+      ws["!cols"] = [{ wch: 6 }, { wch: 13 }, { wch: 12 }, { wch: 13 }, { wch: 13 }, { wch: 16 }, { wch: 13 }, { wch: 14 }, { wch: 18 }, { wch: 14 }, { wch: 15 }];
+      return ws;
+    }
+
+    function exportSingleVehicleExcel() {
+      const vehName = document.getElementById("selectVehicleDetail").value;
+      if (!vehName) return;
+      const period = document.getElementById("reportPeriod").value || formatMonthLabel(state.selectedMonth);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, buildVehicleSheetStyled(vehName, period), vehName.slice(-15).replace(/[\\/?*[\]:]/g, "_") || "Phieu_Xe");
+      XLSX.writeFile(wb, `Phieu_NL_${vehName.replace(/[\\/?*[\]:]/g, "_")}_${period.replace(/\s+/g, "_")}.xlsx`);
+    }
+
+    function exportAllVehiclesWorkbook() {
+      const period = document.getElementById("reportPeriod").value || formatMonthLabel(state.selectedMonth);
+      const activeVehs = getAllVehiclesOrdered().filter(v => getVehicleRecords(v).length > 0);
+      if (!activeVehs.length) return alert("Không có phương tiện nào có phiếu nhiên liệu trong kỳ đang chọn.");
+      const wb = XLSX.utils.book_new();
+      const usedNames = new Set();
+      activeVehs.forEach((v, idx) => {
+        const ws = buildVehicleSheetStyled(v, period);
+        let baseName = v.replace(/^(Xe\s+(bán tải|tải thùng|tải cẩu|quét|cắt cỏ|tẩy vệt cao su|xúc)\s+)/i, "").slice(0, 28).replace(/[\\/?*[\]:]/g, "_") || `Xe_${idx + 1}`;
+        let finalName = baseName, dup = 1;
+        while (usedNames.has(finalName)) finalName = `${baseName.slice(0, 25)}_${dup++}`;
+        usedNames.add(finalName);
+        XLSX.utils.book_append_sheet(wb, ws, finalName);
+      });
+      XLSX.writeFile(wb, `Tong_hop_phieu_xe_${period.replace(/\s+/g, "_")}.xlsx`);
+    }
+
+    function exportMonthlyReportExcel() {
+      const period = document.getElementById("reportPeriod").value || formatMonthLabel(state.selectedMonth);
+      const rows = computeMonthlyRows();
+      const ws = {}, merges = [];
+
+      const orgRegStyle = makeStyle({ size: 12, bold: false, h: "center", v: "center" });
+      const orgBoldStyle = makeStyle({ size: 12, bold: true, h: "center", v: "center" });
+      const repTitleStyle = makeStyle({ size: 12, bold: true, h: "center", v: "center" });
+      const repSubStyle = makeStyle({ size: 12, bold: false, h: "center", v: "center" });
+
+      setCell(ws, 0, 0, "CẢNG HÀNG KHÔNG QUỐC TẾ NỘI BÀI", orgRegStyle); merges.push({ s: { r: 0, c: 0 }, e: { r: 0, c: 8 } });
+      setCell(ws, 0, 9, "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM", orgRegStyle); merges.push({ s: { r: 0, c: 9 }, e: { r: 0, c: 19 } });
+      setCell(ws, 1, 0, "TRUNG TÂM KHAI THÁC KHU BAY NỘI BÀI", orgBoldStyle); merges.push({ s: { r: 1, c: 0 }, e: { r: 1, c: 8 } });
+      setCell(ws, 1, 9, "Độc lập - Tự do - Hạnh phúc", orgBoldStyle); merges.push({ s: { r: 1, c: 9 }, e: { r: 1, c: 19 } });
+      setCell(ws, 3, 0, "BÁO CÁO THANH TOÁN NHIÊN LIỆU", repTitleStyle); merges.push({ s: { r: 3, c: 0 }, e: { r: 3, c: 19 } });
+      setCell(ws, 4, 0, period, repSubStyle); merges.push({ s: { r: 4, c: 0 }, e: { r: 4, c: 19 } });
+
+      const tblHdr = makeStyle({ size: 9, bold: true, h: "center", v: "center", wrap: true, border: makeBorder(B_THIN, B_THIN, B_THIN, B_THIN) });
+      const colIdxHdr = makeStyle({ size: 9, bold: false, h: "center", v: "center", wrap: true, border: makeBorder(B_THIN, B_THIN, B_THIN, B_THIN) });
+
+      applyBoxStyle(ws, 6, 0, 8, 19, tblHdr);
+      setCell(ws, 6, 0, "TT", tblHdr); merges.push({ s: { r: 6, c: 0 }, e: { r: 8, c: 0 } });
+      setCell(ws, 6, 1, "Tên thiết bị", tblHdr); merges.push({ s: { r: 6, c: 1 }, e: { r: 8, c: 1 } });
+      setCell(ws, 6, 2, "Định mức hoạt động theo ACV", tblHdr); merges.push({ s: { r: 6, c: 2 }, e: { r: 8, c: 2 } });
+      setCell(ws, 6, 3, "Định mức Nổ máy không tải", tblHdr); merges.push({ s: { r: 6, c: 3 }, e: { r: 8, c: 3 } });
+      setCell(ws, 6, 4, "Nhiên liệu tồn đầu kỳ (lít)", tblHdr); merges.push({ s: { r: 6, c: 4 }, e: { r: 8, c: 4 } });
+
+      setCell(ws, 6, 5, "Nhiên liệu nhập trong kỳ", tblHdr); merges.push({ s: { r: 6, c: 5 }, e: { r: 6, c: 8 } });
+      setCell(ws, 7, 5, "Loại NL", tblHdr); merges.push({ s: { r: 7, c: 5 }, e: { r: 8, c: 5 } });
+      setCell(ws, 7, 6, "Số lượng (lít)", tblHdr); merges.push({ s: { r: 7, c: 6 }, e: { r: 8, c: 6 } });
+      setCell(ws, 7, 7, "Đơn giá (VNĐ)", tblHdr); merges.push({ s: { r: 7, c: 7 }, e: { r: 8, c: 7 } });
+      setCell(ws, 7, 8, "Thành tiền (VNĐ)", tblHdr); merges.push({ s: { r: 7, c: 8 }, e: { r: 8, c: 8 } });
+
+      setCell(ws, 6, 9, "Số km, giờ hoạt động trong kỳ", tblHdr); merges.push({ s: { r: 6, c: 9 }, e: { r: 6, c: 15 } });
+      setCell(ws, 7, 9, "Số đầu kỳ", tblHdr); merges.push({ s: { r: 7, c: 9 }, e: { r: 7, c: 10 } });
+      setCell(ws, 7, 11, "Số cuối kỳ", tblHdr); merges.push({ s: { r: 7, c: 11 }, e: { r: 7, c: 12 } });
+      setCell(ws, 7, 13, "Km, giờ hoạt động trong kỳ", tblHdr); merges.push({ s: { r: 7, c: 13 }, e: { r: 7, c: 14 } });
+      setCell(ws, 7, 15, "Giờ hoạt động không tải", tblHdr); merges.push({ s: { r: 7, c: 15 }, e: { r: 8, c: 15 } });
+      ["Km", "Giờ", "Km", "Giờ", "Km", "Giờ"].forEach((u, idx) => setCell(ws, 8, 9 + idx, u, tblHdr));
+
+      setCell(ws, 6, 16, "Nhiên liệu tồn cuối kỳ (lít)", tblHdr); merges.push({ s: { r: 6, c: 16 }, e: { r: 8, c: 16 } });
+      setCell(ws, 6, 17, "Nhiên liệu thực tế sử dụng (lít)", tblHdr); merges.push({ s: { r: 6, c: 17 }, e: { r: 8, c: 17 } });
+      setCell(ws, 6, 18, "Nhiên liệu tiêu hao theo định mức (lít)", tblHdr); merges.push({ s: { r: 6, c: 18 }, e: { r: 8, c: 18 } });
+      setCell(ws, 6, 19, "Chênh lệch", tblHdr); merges.push({ s: { r: 6, c: 19 }, e: { r: 8, c: 19 } });
+
+      ["A", "B", "1", "2", "3", "4", "5", "6", "7 = 5*6", "8", "9", "10", "11", "12=(10-8)", "13=(11-9)", "14", "15=3+5-16", "16=3+5-15", "17=(13*1)+(14*2)", "18=16-17"]
+        .forEach((lbl, c) => setCell(ws, 9, c, lbl, colIdxHdr));
+
+      let curR0 = 10;
+      const devStartExR = [], devEndExR = [];
+
+      rows.forEach(r => {
+        const rStart0 = curR0;
+        devStartExR.push(rStart0 + 1);
+        const byPrice = r.priceLines.length > 0 ? r.priceLines : [{ fuel: "Do", soLuong: 0, donGia: 0, thanhTien: 0 }];
+        const numInLines = byPrice.length;
+        const totalDevRows = numInLines + 1;
+
+        for (let k = 0; k < totalDevRows; k++) {
+          const r0 = curR0 + k, exR = r0 + 1;
+          const isFirst = k === 0, isSummaryLine = k === numInLines - 1, isSumRow = k === totalDevRows - 1;
+          const pItem = k < byPrice.length ? byPrice[k] : null;
+          const isKm = r.master.mode === "km", isHour = r.master.mode === "hour";
+          const bCell = isSumRow ? makeBorder(B_THIN, B_THIN, B_THIN, B_THIN) : makeBorder(isFirst ? B_THIN : B_HAIR, k === totalDevRows - 2 ? B_THIN : B_HAIR, B_THIN, B_THIN);
+
+          const baseSt = makeStyle({ size: 10, bold: isSumRow, h: "right", v: "center", wrap: isFirst || isSumRow, numFmt: "#,##0", border: bCell });
+          const ctrSt = makeStyle({ size: 10, bold: isSumRow, h: "center", v: "center", wrap: isFirst || isSumRow, numFmt: "#,##0", border: bCell });
+          const lftSt = makeStyle({ size: 10, bold: isSumRow, h: "left", v: "center", wrap: isFirst || isSumRow, numFmt: "#,##0", border: bCell });
+          applyBoxStyle(ws, r0, 0, r0, 19, baseSt);
+
+          if (isFirst) {
+            setCell(ws, r0, 0, r.tt, ctrSt);
+            setCell(ws, r0, 1, r.name, lftSt);
+            setCell(ws, r0, 2, r.master.normLabel, ctrSt);
+            if (r.master.idleNorm) setCell(ws, r0, 3, r.master.idleNorm, ctrSt);
+            setCell(ws, r0, 4, r.openStock, baseSt);
+          } else if (isSumRow) {
+            setCell(ws, r0, 1, "Cộng:", ctrSt);
+          }
+
+          if (pItem) {
+            setCell(ws, r0, 5, pItem.fuel || "Do", ctrSt);
+            setCell(ws, r0, 6, pItem.soLuong, baseSt);
+            setCell(ws, r0, 7, pItem.donGia, baseSt);
+            setCell(ws, r0, 8, { f: `G${exR}*H${exR}` }, baseSt);
+          } else if (isSumRow) {
+            setCell(ws, r0, 6, { f: `SUM(G${rStart0 + 1}:G${exR - 1})` }, baseSt);
+            setCell(ws, r0, 8, { f: `SUM(I${rStart0 + 1}:I${exR - 1})` }, baseSt);
+          }
+
+          if (isSummaryLine) {
+            if (isKm) {
+              setCell(ws, r0, 9, r.startMetric, baseSt);
+              setCell(ws, r0, 11, r.endMetric, baseSt);
+              setCell(ws, r0, 13, { f: `L${exR}-J${exR}` }, baseSt);
+            } else if (isHour) {
+              setCell(ws, r0, 10, r.startMetric, baseSt);
+              setCell(ws, r0, 12, r.endMetric, baseSt);
+              setCell(ws, r0, 14, { f: `M${exR}-K${exR}` }, baseSt);
+            }
+            setCell(ws, r0, 15, r.idleHours, baseSt);
+            setCell(ws, r0, 16, r.closeStock, baseSt);
+            setCell(ws, r0, 17, { f: `E${rStart0 + 1}+G${exR}-Q${exR}` }, baseSt);
+            if (r.master.mode !== "none") {
+              const normF = isKm ? `(N${exR}*${r.master.normVal}/100)+(P${exR}*${r.master.idleNorm || 0})` : `(O${exR}*${r.master.normVal})+(P${exR}*${r.master.idleNorm || 0})`;
+              setCell(ws, r0, 18, { f: normF }, baseSt);
+              setCell(ws, r0, 19, { f: `R${exR}-S${exR}` }, baseSt);
+            }
+          }
+        }
+        devEndExR.push(curR0 + totalDevRows);
+        curR0 += totalDevRows;
+      });
+
+      const totR0 = curR0;
+      const totStyle = makeStyle({ size: 10, bold: true, h: "right", v: "center", wrap: true, numFmt: "#,##0", border: makeBorder(B_THIN, B_THIN, B_THIN, B_THIN) });
+      const totCtrStyle = makeStyle({ size: 10, bold: true, h: "center", v: "center", wrap: true, numFmt: "#,##0", border: makeBorder(B_THIN, B_THIN, B_THIN, B_THIN) });
+      applyBoxStyle(ws, totR0, 0, totR0, 19, totStyle);
+      setCell(ws, totR0, 1, "Tổng cộng:", totCtrStyle);
+      setCell(ws, totR0, 4, { f: devStartExR.map(rn => `E${rn}`).join("+") || "0" }, totStyle);
+      setCell(ws, totR0, 6, { f: devEndExR.map(rn => `G${rn}`).join("+") || "0" }, totStyle);
+      setCell(ws, totR0, 8, { f: devEndExR.map(rn => `I${rn}`).join("+") || "0" }, totStyle);
+
+      const pTblHdrR0 = totR0 + 2, pSubHdrR0 = pTblHdrR0 + 1;
+      applyBoxStyle(ws, pTblHdrR0, 4, pTblHdrR0, 8, tblHdr);
+      ["STT", "Loại NL", "Số lượng", "Đơn giá", "Thành tiền"].forEach((t, i) => setCell(ws, pTblHdrR0, 4 + i, t, tblHdr));
+
+      const pSecStyle = makeStyle({ size: 9, bold: true, h: "left", v: "center", wrap: true, border: makeBorder(B_THIN, B_THIN, B_THIN, B_THIN) });
+      applyBoxStyle(ws, pSubHdrR0, 4, pSubHdrR0, 8, pSecStyle);
+      setCell(ws, pSubHdrR0, 4, "I. Thanh toán chuyển khoản\n(Nhật Huy)", pSecStyle);
+      merges.push({ s: { r: pSubHdrR0, c: 4 }, e: { r: pSubHdrR0, c: 7 } });
+
+      const priceMap = new Map();
+      rows.forEach(r => r.priceLines.forEach(ln => {
+        if (!ln.soLuong && !ln.donGia) return;
+        const p = Number(ln.donGia || 0);
+        if (!priceMap.has(p)) priceMap.set(p, { donGia: p, soLuong: 0, thanhTien: 0 });
+        const item = priceMap.get(p);
+        item.soLuong += Number(ln.soLuong || 0);
+        item.thanhTien += Number(ln.thanhTien || 0);
+      }));
+      const priceList = Array.from(priceMap.values()).sort((a, b) => b.donGia - a.donGia);
+      const pDataStartR0 = pSubHdrR0 + 1;
+
+      priceList.forEach((x, idx) => {
+        const r0 = pDataStartR0 + idx, exR = r0 + 1;
+        const bP = makeBorder(idx === 0 ? B_THIN : B_HAIR, idx === priceList.length - 1 ? B_THIN : B_HAIR, B_THIN, B_THIN);
+        setCell(ws, r0, 4, idx + 1, makeStyle({ size: 10, h: "center", border: bP }));
+        setCell(ws, r0, 5, "Do", makeStyle({ size: 10, h: "center", border: bP }));
+        setCell(ws, r0, 6, x.soLuong, makeStyle({ size: 10, h: "right", numFmt: "#,##0", border: bP }));
+        setCell(ws, r0, 7, x.donGia, makeStyle({ size: 10, h: "right", numFmt: "#,##0", border: bP }));
+        setCell(ws, r0, 8, { f: `G${exR}*H${exR}` }, makeStyle({ size: 10, h: "right", numFmt: "#,##0", border: bP }));
+      });
+
+      const pTotR0 = pDataStartR0 + Math.max(priceList.length, 1);
+      applyBoxStyle(ws, pTotR0, 4, pTotR0, 8, totStyle);
+      setCell(ws, pTotR0, 4, "Tổng cộng", totCtrStyle);
+      merges.push({ s: { r: pTotR0, c: 4 }, e: { r: pTotR0, c: 5 } });
+      if (priceList.length > 0) {
+        setCell(ws, pSubHdrR0, 8, { f: `SUM(I${pDataStartR0 + 1}:I${pDataStartR0 + priceList.length})` }, pSecStyle);
+        setCell(ws, pTotR0, 6, { f: `SUM(G${pDataStartR0 + 1}:G${pDataStartR0 + priceList.length})` }, totStyle);
+        setCell(ws, pTotR0, 8, { f: `SUM(I${pDataStartR0 + 1}:I${pDataStartR0 + priceList.length})` }, totStyle);
+      }
+
+      const mDateR0 = pTotR0 + 2, mSignR0 = mDateR0 + 1, mNameR0 = mSignR0 + 5;
+      const mSignStyle = makeStyle({ size: 11, bold: true, h: "center", v: "center" });
+      setCell(ws, mDateR0, 12, "Nội Bài, ngày 30 " + period.toLowerCase(), makeStyle({ size: 11, italic: true, h: "center", v: "center" })); merges.push({ s: { r: mDateR0, c: 12 }, e: { r: mDateR0, c: 19 } });
+      setCell(ws, mSignR0, 0, "Thủ trưởng đơn vị", mSignStyle); merges.push({ s: { r: mSignR0, c: 0 }, e: { r: mSignR0, c: 4 } });
+      setCell(ws, mSignR0, 8, "Phó trưởng văn phòng", mSignStyle); merges.push({ s: { r: mSignR0, c: 8 }, e: { r: mSignR0, c: 11 } });
+      setCell(ws, mSignR0, 13, "Người lập", mSignStyle); merges.push({ s: { r: mSignR0, c: 13 }, e: { r: mSignR0, c: 19 } });
+      setCell(ws, mNameR0, 0, "Nguyễn Văn Thuận", mSignStyle); merges.push({ s: { r: mNameR0, c: 0 }, e: { r: mNameR0, c: 4 } });
+      setCell(ws, mNameR0, 8, "Vũ Kỳ Phượng", mSignStyle); merges.push({ s: { r: mNameR0, c: 8 }, e: { r: mNameR0, c: 11 } });
+      setCell(ws, mNameR0, 13, "Nguyễn Anh Tú", mSignStyle); merges.push({ s: { r: mNameR0, c: 13 }, e: { r: mNameR0, c: 19 } });
+
+      ws["!ref"] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: mNameR0 + 1, c: 19 } });
+      ws["!merges"] = merges;
+      ws["!cols"] = [{ wch: 5 }, { wch: 36 }, { wch: 20 }, { wch: 14 }, { wch: 14 }, { wch: 10 }, { wch: 13 }, { wch: 12 }, { wch: 16 }, { wch: 11 }, { wch: 10 }, { wch: 11 }, { wch: 10 }, { wch: 12 }, { wch: 11 }, { wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 15 }, { wch: 13 }];
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, period.replace(/Tháng\s*/i, "T").replace(/\s+năm\s+/i, ".").slice(0, 28) || "BaoCao");
+      XLSX.writeFile(wb, `Tong_hop_nhien_lieu_${period.replace(/\s+/g, "_")}.xlsx`);
+    }
+
+    // ============================================================================
+    // 11. KHỞI CHẠY ỨNG DỤNG
+    // ============================================================================
+    loadState();
+    refreshAll();
+  </script>
+</body>
+</html>
